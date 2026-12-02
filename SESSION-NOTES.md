@@ -34,3 +34,9 @@
 - Fix: default = same tab + FULL clean built URL per keyword; box demoted to cfg.searchViaBox:false (options toggle + AR/EN labels with warning; .28 host-gate lives inside opt-in path). selfFetchMore now bases on canonicalFetchBase() (origin+/search?q=, tbm/tbs passthrough, gl/hl ONLY from explicit config) — no new URL(href).
 - ROLLBACK #8 mid-ship: HEAD reverted to 7566ab4 AFTER edits but tree kept everything → recovery = `git reset --mixed origin/<br>` (tree preserved), re-verified suite 269, committed clean 12-file delta. NEW recovery rule: when tree holds complete work and only refs moved, use --mixed (NOT --hard which wipes edits).
 - Ongoing: ask him to re-run 2+ keywords on .53 and compare via the 🔎 chip/log — SERP URLs now identical shape to manual.
+
+## v1.21.54 — قياس «السيرب مختلف عن إيدي» بدل الجدل (08f7e54, pushed; zip 6730901 B md5 3e10840f5d6c98436e1ccaefebba9a68; 270/270; in-zip 9/9)
+- After .53 his #26 shows clean nav URL — residual SERP diff = ENVIRONMENT not link: (1) BeyondTen 100-view ranks ≠ 10-view concat, (2) tool-profile GsLoc VPN=RUH geo vs manual profile VPN-off (EG), (3) wiped cookies (.38) vs warm manual session. His manual ref was a DIFFERENT profile (image-25 URL is box-polluted by Google itself — even his own hands get sca_esv/gs_lp; param shape is a red herring now).
+- SHIPPED: serp payload serpView '100'/'10'; 🔎 line = link + host + view + footer region string (regionText reuse, 40 chars); side-panel 🖐 chip opens origin+/search?q=KW bare on SAME profile (A/B protocol defined).
+- Awaiting his verdict: 🖐 match ⇒ tool fidelity (his cross-profile compare was unfair); 🖐 differs ⇒ send 🔎 line, lever name will be in it. DO NOT re-add num/gl to fix view diffs — view-mode is the documented variable now.
+- No rollback this turn (HEAD==origin at commit time ✓).
