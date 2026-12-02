@@ -291,6 +291,21 @@ function renderResults() {
       chk.title = 'افتح نفس الرابط اللي الأداة قريته — قارن يدويًا';
       chk.textContent = '🔎';
       tdKw.appendChild(chk);
+      // 🖐 1.21.54: «بحرية» زي ما إنت بتكتب في الشريط — نفس البروفيل، لينك نضيف خالص.
+      // لو الاتنين اتطابقوا: الأداة أمينة والفرق جاي من سياق المقارنة نفسها (بروفيل
+      // تاني/VPN/كوكيز دافية/رفيق مطفي)؛ لو اتختلفوا: سطر 🔎 في اللوج بيقولنا إيه اللي تحرّك.
+      const man = document.createElement('a');
+      man.className = 'res-check';
+      try {
+        const mu = new URL(row.serpUrl);
+        man.href = mu.origin + '/search?q=' + encodeURIComponent(row.keyword || '');
+      } catch (_) { man.href = row.serpUrl; }
+      man.target = '_blank';
+      man.rel = 'noreferrer';
+      man.dir = 'ltr';
+      man.title = 'بحث يدوي نضيف بنفس الكلمة على نفس البروفيل — قارن سيرب بسيرب';
+      man.textContent = '🖐';
+      tdKw.appendChild(man);
     }
 
     const tdPos = document.createElement('td');

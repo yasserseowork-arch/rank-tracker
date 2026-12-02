@@ -474,10 +474,10 @@ test('v119: السيرة الطويلة — حارس no-target وبلاغ الح
 
 test('v119: النسخة الحالية في المواضع الثلاثة والـ CHANGELOG مفتوح بيها', () => {
   const man = JSON.parse(read('manifest.json'));
-  assert.equal(man.version, '1.21.53');
-  assert.match(read('src/lib/constants.js'), /VERSION = '1\.21\.53'/);
-  assert.match(read('src/background/core/bridge.js'), /VERSION:\s*'1\.21\.53'/);
-  assert.match(read('CHANGELOG.md'), /^## \[1\.21\.53\]/m);
+  assert.equal(man.version, '1.21.54');
+  assert.match(read('src/lib/constants.js'), /VERSION = '1\.21\.54'/);
+  assert.match(read('src/background/core/bridge.js'), /VERSION:\s*'1\.21\.54'/);
+  assert.match(read('CHANGELOG.md'), /^## \[1\.21\.54\]/m);
 });
 
 /* ---------------- v1.19.1 — المراكز الغويط (#30+) ما تضيعش ---------------- */
@@ -2135,4 +2135,22 @@ test('v12153: كل كلمة برابط نضيف كامل — لا إرث الص�
   // 4) مسار الرن نفسه ما اتغیرش: أول كلمة بتسحن + ريتراي التاب الجديد سايد
   assert.ok(q.includes("tab = await tabctl.open(coldStart ? 'https://www.google.com/' : url, cfg);"), 'تسحنة البداية اتلمست');
   assert.ok(q.includes("await tabctl.navigate(tab.id, url);\n    }"), 'مسار التنقل بالرابط مش هو الافتراضي دلوقتي؟');
+});
+
+test('v12154: سطر السياق لكل كلمة + 🖐 مقارنة حرة على نفس البروفيل — الجدال بقاس قياس', () => {
+  const serp = read('src/content/serp.js');
+  const q = read('src/background/core/queue.js');
+  const sp = read('src/sidepanel/side-panel.js');
+  assert.ok(serp.includes("serpView: ((wait.items || []).length > 15 || wait.fullPageFast) ? '100' : '10'"), 'علم العرض مش في البالتحميل');
+  assert.ok(q.includes('المصدر: ${srcHost}'), 'سطر 🔎 مابيقولش المصدر');
+  assert.ok(q.includes("صفحة 100 نتيجة (BeyondTen)"), 'الفرق بين عرض 100 و10 مش مكتوب');
+  assert.ok(q.includes('منطقة جوجل في الفوتر'), 'بصمة الفوتر مش في السطر');
+  assert.ok(sp.includes("man.href = mu.origin + '/search?q=' + encodeURIComponent(row.keyword || '');"), '🖐 مابتبنيش اللينك النضيف');
+  assert.ok(sp.includes("textContent = '🖐'"), 'شارة 🖐 مش في الجدول');
+  // اللينك اليدوي لازم يبقى نظيف فعلًا: لا biw ولا oq ولا gs_lp
+  const mk = sp.slice(sp.indexOf('const man = document.createElement'), sp.indexOf("man.title"));
+  assert.ok(!/searchParams/.test(mk) && !/biw|oq|gs_lp|sca_esv/.test(mk), '🖐 ورّث باراميترات — يبقى فين المقارنة!');
+  // العقائد: .53 نضافة اللينك + .52 الرقابة + الحائط
+  assert.ok(q.includes('let boxOk = cfg.searchViaBox === true;'), 'بوكس .53 اتفك');
+  assert.ok(serp.includes('const midKind = D.errorsig.detectError'), 'تريبواير .45 اتلمس');
 });
