@@ -474,10 +474,10 @@ test('v119: السيرة الطويلة — حارس no-target وبلاغ الح
 
 test('v119: النسخة الحالية في المواضع الثلاثة والـ CHANGELOG مفتوح بيها', () => {
   const man = JSON.parse(read('manifest.json'));
-  assert.equal(man.version, '1.21.52');
-  assert.match(read('src/lib/constants.js'), /VERSION = '1\.21\.52'/);
-  assert.match(read('src/background/core/bridge.js'), /VERSION:\s*'1\.21\.52'/);
-  assert.match(read('CHANGELOG.md'), /^## \[1\.21\.52\]/m);
+  assert.equal(man.version, '1.21.53');
+  assert.match(read('src/lib/constants.js'), /VERSION = '1\.21\.53'/);
+  assert.match(read('src/background/core/bridge.js'), /VERSION:\s*'1\.21\.53'/);
+  assert.match(read('CHANGELOG.md'), /^## \[1\.21\.53\]/m);
 });
 
 /* ---------------- v1.19.1 — المراكز الغويط (#30+) ما تضيعش ---------------- */
@@ -2107,4 +2107,32 @@ test('v12152: إحياء أوتوماتيك بدل «وقّف وشغّل» + ا�
   assert.ok(ex === 8, 'عدد مسارات الإنهاك اتغير (' + ex + ') — العقيدة!');
   assert.ok(q.includes('}, 1200);') && q.includes('}, 800);'), 'مسبار الكابتشا اتلمس — ممنوع');
   assert.ok(q.includes('if (waited >= 60)'), 'مهلة الصبر الشرعية اتبدلت من تحت');
+});
+
+test('v12153: كل كلمة برابط نضيف كامل — لا إرث الصندوق لا قمامة الرفيق', () => {
+  const q = read('src/background/core/queue.js');
+  const st = read('src/background/core/state.js');
+  const serp = read('src/content/serp.js');
+  // 1) الصندوق بقى opt-in — الافتراضي navigate بالرابط المبني لكل كلمة
+  assert.ok(q.includes('let boxOk = cfg.searchViaBox === true;'), 'الصندوق لسه الافتراضي لكل كلمة — ده كان مصدر السيرب المختلف!');
+  assert.ok(st.includes('searchViaBox: false,'), 'الافتراضي الجديد مش مسجّل');
+  assert.ok(st.includes("'searchViaBox'"), 'الـsanitize مابيعرفش المفتاح الجديد');
+  assert.ok(q.includes('new URL(tab.url).host === new URL(url).host'), 'شرط دومين .28 اتكسر');
+  // 2) الجلب الخلفي: أساس نضيف مش href التاب الملوث
+  assert.ok(serp.includes('function canonicalFetchBase()'), 'مفيش أساس نضيف للدفعات');
+  assert.ok(serp.includes('const u = canonicalFetchBase();'), 'الدفعات لسه بتورّث قمامة التاب');
+  assert.ok(!serp.includes('const u = new URL(href);'), 'new URL(href) القديم لسه في grab');
+  // gl/hl بيدوا من الإعدادات صراحةً وبس (عقيدة .47 سايدة)
+  assert.ok(serp.includes("if (cfg && cfg.gl) { u1.searchParams.set('gl', String(cfg.gl).trim()); }"), 'تمرير gl اتبدل بمنطق غريب');
+  assert.ok(!serp.includes("u1.searchParams.set('num'"), 'num تسرّب لأساس الدفعات — الحظر!');
+  // 3) المفاتيح في اللوحة والإعدادات
+  const oh = read('src/options/options.html');
+  assert.ok(oh.includes('id="cfgSearchBox"'), 'مفتاح الصندوق مش في الإعدادات');
+  const oj = read('src/options/options.js');
+  assert.ok(oj.includes("['cfgSearchBox', 'searchViaBox', 'bool']"), 'المفتاح مش مربوط بالـstate');
+  const lar = read('_locales/ar/messages.json');
+  assert.ok(lar.includes('lblSearchBox') && lar.includes('lblReuseTab'), 'تسميات اللوكيلز ناقصة');
+  // 4) مسار الرن نفسه ما اتغیرش: أول كلمة بتسحن + ريتراي التاب الجديد سايد
+  assert.ok(q.includes("tab = await tabctl.open(coldStart ? 'https://www.google.com/' : url, cfg);"), 'تسحنة البداية اتلمست');
+  assert.ok(q.includes("await tabctl.navigate(tab.id, url);\n    }"), 'مسار التنقل بالرابط مش هو الافتراضي دلوقتي؟');
 });

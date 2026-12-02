@@ -542,6 +542,22 @@
   }
 
   /* --------- جلب باقي الدفعات خلفيةً (بدون تنقّل) عندما لا تكفي الصفحة --------- */
+  // 🧭 1.21.51: أساس الدفعات بقى رابط /search نضيف (q + اللي من الإعدادات صراحةً) —
+  // كان new URL(href) بيورّث كل قمامة التاب: google_abuse بعد الكابتشا، sei، ولمسات
+  // الرفيق — فالدفعات #11-100 بتتقري من سيرب بسياق مختلف عن أول 10. دلوقتي الكل نضيف.
+  function canonicalFetchBase() {
+    try {
+      const u0 = new URL(href);
+      const u1 = new URL(u0.origin + '/search');
+      const q = u0.searchParams.get('q');
+      u1.searchParams.set('q', q || keyword);
+      for (const k of ['tbm', 'tbs']) { const v = u0.searchParams.get(k); if (v) { u1.searchParams.set(k, v); } }
+      if (cfg && cfg.gl) { u1.searchParams.set('gl', String(cfg.gl).trim()); }
+      if (cfg && cfg.hl) { u1.searchParams.set('hl', String(cfg.hl).trim()); }
+      return u1;
+    } catch (_) { return new URL(href); }
+  }
+
   async function selfFetchMore(cfg, baseItems, aiItems) {
     const merged = baseItems.slice();
     const seen = new Set(merged.map((i) => i.url + '\n' + String(i.title || '').replace(/\s+/g, ' ').trim().toLowerCase()));
@@ -566,7 +582,7 @@
       } catch (_) { return s; }
     };
     async function grab(s) {
-      const u = new URL(href);
+      const u = canonicalFetchBase();
       u.searchParams.set('start', String(s));
       u.searchParams.set('num', '20'); // للصفحات المجلوبة بس — تاب المستخدم يفضل بلا بصمة
       const resp0 = await fetch(u.toString(), { credentials: 'include', redirect: 'follow' });

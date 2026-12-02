@@ -65,7 +65,12 @@ export const DEFAULT_CONFIG = {
   autoXlsx: true,               // تنزيل شيت Excel بالترتيب تلقائياً عند انتهاء الجولة
   // التبويبات
   foregroundTab: false,          // 🕊 v1.21.16 (طلب المستخدم): التبويبات بتفتح في الخلفية بهدوة — النافذة ماتبترفعش نفسها؛ التنشيط بيحصل لحظة ما عينه مطلوبة بس (شاشة التحدي)
-  reuseTab: true,               // تبويب واحد دائم + تغيير الكلمة من صندوق البحث
+  reuseTab: true,               // تبويب واحد دائم
+  // 🧭 1.21.51 (طلب المستخدم: «من أول كلمة ورا سيرب تاني»): الصندوق بيورّث باراميترات
+  // صفحة جوجل السابقة (sei + google_abuse بعد الكابتشا + إعادة تركيب رفيق الـ100) —
+  // والنتيجة سيرب بسياق مختلف عن البحث الإيدي النضيف. بقى الافتراضي: نفس التاب،
+  // الرابط الكامل النضيف لكل كلمة. اللي عايز حيلة البصمة القديمة يشغّلها من الإعدادات.
+  searchViaBox: false,          // تنقّل صندوق البحث (اختياري — أبطأ وأقل مطابقة يدوية)
   // متفرقات
   verbose: true,
   maxHistoryPerKeyword: 40
@@ -128,7 +133,7 @@ export async function setConfig(patch) {
     const n = parseInt(next[key], 10);
     if (!Number.isNaN(n)) { next[key] = n; }
   }
-  const booleans = ['pauseOnCaptchaFail', 'autoResumeOnManualSolve', 'foregroundTab', 'reuseTab', 'verbose', 'selfFetchMore', 'clearBeforeRun', 'sheetWriteBack', 'mapsCheck', 'autoXlsx'];
+  const booleans = ['pauseOnCaptchaFail', 'autoResumeOnManualSolve', 'foregroundTab', 'reuseTab', 'searchViaBox', 'verbose', 'selfFetchMore', 'clearBeforeRun', 'sheetWriteBack', 'mapsCheck', 'autoXlsx'];
   for (const key of booleans) { next[key] = !!next[key]; }
   if (!['domain', 'name', 'both'].includes(next.matchMode)) { next.matchMode = 'both'; }
   // 🌐 1.21.40: مصدر الترتيب — allowlist بس، والفاصل = الافتراضي حسب gl (مفيش حقول حرة)

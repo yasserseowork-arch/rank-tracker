@@ -546,11 +546,12 @@ export class QueueEngine {
     if (cfg.reuseTab !== false) {
       tab = await this.aliveWorkerTab();
       if (tab) {
-        // 🌍 v1.21.28: التنقل بالصندوق بيقعدنا على الدومين اللي التاب عليه أصلًا — لو
-        // المنطقة بتستهدف google.com.sa والصندوق على google.com، النتيجة هتفضل دولية.
-        // مطابقة الدومين شرط للدخول بالصندوق؛ المختلف يتنقل بالرابط كامل.
-        let boxOk = true;
-        try { boxOk = !tab.url || new URL(tab.url).host === new URL(url).host; } catch (_) { boxOk = false; }
+        // 🧭 v1.21.51: الصندوق بقى opt-in (cfg.searchViaBox) — كان بيورّث سياق الصفحة
+        // السابقة (google_abuse/sei/باراميترات الرفيق) فالكلمة التانية بتجيب سيرب مختلف
+        // عن البحث الإيدي. الافتراضي الجديد: نفس التاب + الرابط الكامل النضيف لكل كلمة.
+        // 🌍 v1.21.28: مطابقة الدومين لسه شرط — المختلف يتنقل بالرابط كامل.
+        let boxOk = cfg.searchViaBox === true;
+        try { boxOk = boxOk && (!tab.url || new URL(tab.url).host === new URL(url).host); } catch (_) { boxOk = false; }
         if (boxOk) {
           const resp = await this.sendSearchCmd(tab.id, kw.keyword);
           if (resp && resp.ok) { navigatedViaBox = true; }

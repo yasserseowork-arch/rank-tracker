@@ -25,6 +25,7 @@ const FIELDS = [
   ['cfgCapGap', 'captchaGapMs', 'number'],
   ['cfgForeground', 'foregroundTab', 'bool'],
   ['cfgReuse', 'reuseTab', 'bool'],
+  ['cfgSearchBox', 'searchViaBox', 'bool'],
   ['cfgPauseCap', 'pauseOnCaptchaFail', 'bool'],
   ['cfgAutoResume', 'autoResumeOnManualSolve', 'bool'],
   ['cfgClearRun', 'clearBeforeRun', 'bool'],

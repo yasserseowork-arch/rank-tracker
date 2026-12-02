@@ -126,7 +126,10 @@
     "message": "Foreground tab while checking"
   },
   "lblReuseTab": {
-    "message": "One permanent tab + type keyword in search box"
+    "message": "One permanent tab (clean full URL per keyword)"
+  },
+  "lblSearchBox": {
+    "message": "Navigate via search box instead of URL (inherits previous page context — not recommended)"
   },
   "lblPauseCap": {
     "message": "Pause when captcha fails"
