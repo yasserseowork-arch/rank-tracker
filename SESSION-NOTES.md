@@ -28,3 +28,9 @@
 - 📟 🧘 wait phase now Date.now()+66000 countdown; stale-cap 20s break +21000 countdown.
 - 💡 maybeAdviseSignIn(): captchaSeenThisRun>=3 once/run at both increments (609/754), reset at 1623. Counsel only (screenshots showed signed-out profile + 15 solves).
 - Pins: probes 800/1200, waited>=60, recordExhausted×8 (count asserted in v12152), preDelays 600/4000, .50/.51 suites intact.
+
+## v1.21.53 — «سيرب تاني من أول كلمة ورا» اتحل جذريًا (f9ce49f, pushed; zip 6729060 B md5 eb9346197af5599f701c699dcd53c42f; 269/269; in-zip 16/16)
+- Root cause: from #2 keywords navigated via SERP-tab SEARCH BOX (form inherits previous page URL: sei + **google_abuse exemption token** stuck after any captcha/wall — seen in his screenshot #23 address bar) + BeyondTen params.js KEEP-set re-composition on that polluted URL → SERP context ≠ manual address-bar. Keyword #1 (built clean) matched — exactly his symptom.
+- Fix: default = same tab + FULL clean built URL per keyword; box demoted to cfg.searchViaBox:false (options toggle + AR/EN labels with warning; .28 host-gate lives inside opt-in path). selfFetchMore now bases on canonicalFetchBase() (origin+/search?q=, tbm/tbs passthrough, gl/hl ONLY from explicit config) — no new URL(href).
+- ROLLBACK #8 mid-ship: HEAD reverted to 7566ab4 AFTER edits but tree kept everything → recovery = `git reset --mixed origin/<br>` (tree preserved), re-verified suite 269, committed clean 12-file delta. NEW recovery rule: when tree holds complete work and only refs moved, use --mixed (NOT --hard which wipes edits).
+- Ongoing: ask him to re-run 2+ keywords on .53 and compare via the 🔎 chip/log — SERP URLs now identical shape to manual.
