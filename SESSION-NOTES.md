@@ -40,3 +40,9 @@
 - SHIPPED: serp payload serpView '100'/'10'; 🔎 line = link + host + view + footer region string (regionText reuse, 40 chars); side-panel 🖐 chip opens origin+/search?q=KW bare on SAME profile (A/B protocol defined).
 - Awaiting his verdict: 🖐 match ⇒ tool fidelity (his cross-profile compare was unfair); 🖐 differs ⇒ send 🔎 line, lever name will be in it. DO NOT re-add num/gl to fix view diffs — view-mode is the documented variable now.
 - No rollback this turn (HEAD==origin at commit time ✓).
+
+## v1.21.55 — typed transition: «زي ما أي حد بيكتب في الشريط» (da0d827, pushed; zip 6732412 B md5 12625dbcac09e844bdb83aee557807f0; 271/271; in-zip 10/10)
+- Second mechanical cause of "SERP changes after keyword #1": plain tabs.update keeps REFERER from the previous results page → Google stitches keywords into one journey (sei-chain) and BeyondTen KEEP-set re-composes from inherited params. navigate() now = {url, properties:{transition:'typed'}} (Chrome 121+) = zero referrer, independent visit; try/catch fallback plain update. One-line run-start disclosure '🖐 نمط التنقل: عنوان مباشر (typed)'.
+- Also told user: bottom pill (Done · 173 / Cooling page 9-10) + green ⇒ badges = BEYONTEN's own dressing on the page, not the tracker, first-10 server-side unchanged.
+- ROLLBACK #9: refs-only revert again; `reset --mixed origin/<br>` (tree was complete .54, tests 270) — the --mixed recovery from .53 lesson worked flawlessly.
+- Next expectation: his A/B verdict via 🖐 chip + context line (.54) on .55 install; remaining legit context deltas = gsloc VPN geo + wiped cookies policy + companion append-view (all documented, none = tool bug).
