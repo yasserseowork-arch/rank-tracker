@@ -47,6 +47,9 @@
 }
 
 * { box-sizing: border-box; }
+/* ⚠️ مهم: الكلاسات اللي بتحدد display (flex/grid) بتتغلب على [hidden] الافتراضي،
+   فلازم قاعدة صريحة — من غيرها النوافذ المنبثقة والبانرات بتفضل ظاهرة. */
+[hidden] { display: none !important; }
 html, body { height: 100%; }
 body {
   margin: 0;
@@ -84,16 +87,17 @@ em { font-style: normal; color: var(--txt-3); font-weight: 500; font-size: 11px;
 }
 .brand-txt { display: flex; flex-direction: column; line-height: 1.25; }
 .brand-txt span { font-size: 11px; color: var(--txt-3); }
-.topbar-mid { display: flex; gap: 8px; flex: 1; overflow: hidden; }
+.topbar-mid { display: flex; gap: 8px; flex: 1 1 0; min-width: 0; overflow: hidden; }
 .chip {
   font-size: 11.5px; padding: 5px 10px; border-radius: 999px; white-space: nowrap;
+  flex: 0 1 auto; min-width: 0;
   border: 1px solid var(--line-2); background: var(--panel); color: var(--txt-2);
   max-width: 340px; overflow: hidden; text-overflow: ellipsis;
 }
 .chip.ok { border-color: rgba(34,197,94,.35); color: #86efac; background: rgba(34,197,94,.08); }
 .chip.warn { border-color: rgba(245,158,11,.35); color: #fcd34d; background: rgba(245,158,11,.08); }
 .chip.err { border-color: rgba(239,68,68,.35); color: #fca5a5; background: rgba(239,68,68,.08); }
-.topbar-actions { display: flex; gap: 8px; }
+.topbar-actions { display: flex; gap: 8px; flex: 0 0 auto; }
 
 /* ============ الأزرار ============ */
 .btn {
@@ -113,6 +117,7 @@ em { font-style: normal; color: var(--txt-3); font-weight: 500; font-size: 11px;
 .btn.danger:hover:not(:disabled) { background: rgba(239,68,68,.16); }
 .btn.ghost { background: transparent; }
 .btn.small { padding: 5px 10px; font-size: 11.5px; }
+.btn.wide { width: 100%; margin-top: 6px; text-align: center; }
 
 /* ============ التخطيط ============ */
 .layout {
@@ -279,6 +284,15 @@ td.w-num, td.w-idx { color: var(--txt-3); font-variant-numeric: tabular-nums; }
 ::-webkit-scrollbar-thumb { background: #2b3a4a; border-radius: 999px; border: 2px solid transparent; background-clip: content-box; }
 ::-webkit-scrollbar-thumb:hover { background: #3a4c60; background-clip: content-box; }
 
+@media (max-width: 1440px) {
+  .layout { grid-template-columns: 348px 1fr; gap: 12px; padding: 12px; }
+  .brand-txt span { display: none; }
+  .stat b { font-size: 17px; }
+}
+@media (max-width: 1240px) {
+  .topbar-mid .chip:last-child { display: none; }
+  .brand-txt { display: none; }
+}
 @media (max-width: 1100px) {
   .layout { grid-template-columns: 1fr; overflow-y: auto; height: auto; }
   .col-side { overflow: visible; }

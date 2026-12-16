@@ -11,8 +11,9 @@ export class FakePage {
   /**
    * @param {object} site خريطة: الكلمة → { pages: [html1, html2, ...], captchaTimes, errorTimes }
    */
-  constructor(site = {}) {
+  constructor(site = {}, opts = {}) {
     this.site = site;
+    this.opts = opts;
     this.gotoCalls = [];
     this.clicks = [];
     this.reads = 0;
@@ -70,6 +71,12 @@ export class FakePage {
 
   async click(selector) {
     this.clicks.push(selector);
+    // محاكاة: ضغط مربع التحقق بيحل التحقق (زي ما بيحصل كتير في الواقع)
+    if (this.opts.autoSolveCaptcha !== false
+      && /recaptcha-anchor|recaptcha-checkbox/.test(selector) && this.urlNow.indexOf('/sorry/') !== -1) {
+      this.captchaSolved = true;
+      return true;
+    }
     const pages = this._cfg().pages || [];
     if (/pnnext/.test(selector) && pages[this.pageIndex + 1]) {
       this.pageIndex++;

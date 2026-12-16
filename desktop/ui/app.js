@@ -10,6 +10,7 @@ const PHASES = {
   navigate: 'فتح صفحة البحث',
   'next-page': 'تقليب الصفحة',
   reading: 'قراءة النتائج',
+  'auto-captcha': 'بحل التحقق تلقائيًا',
   consent: 'صفحة الموافقة',
   cooldown: 'مهلة بشرية',
   done: 'خلص',
@@ -87,6 +88,7 @@ function fillConfig(cfg) {
   $('#delayInput').value = String((Number(cfg.delayMs) || 2500) / 1000);
   $('#earlyExit').checked = cfg.earlyExit !== false;
   $('#verify').checked = cfg.verify !== false;
+  $('#autoCaptcha').checked = cfg.autoCaptcha !== false;
   $('#glInput').value = cfg.gl || '';
   $('#hlInput').value = cfg.hl || '';
   renderChips();
@@ -103,6 +105,7 @@ function collectConfig() {
     delayMs: Math.max(500, Number($('#delayInput').value || 2.5) * 1000),
     earlyExit: $('#earlyExit').checked,
     verify: $('#verify').checked,
+    autoCaptcha: $('#autoCaptcha').checked,
     gl: $('#glInput').value.trim(),
     hl: $('#hlInput').value.trim()
   };
@@ -444,7 +447,7 @@ async function boot() {
 
 function wire() {
   ['#domainInput', '#domainPathInput', '#nameInput', '#nameEnInput', '#modeSelect',
-    '#depthSelect', '#delayInput', '#earlyExit', '#verify', '#glInput', '#hlInput']
+    '#depthSelect', '#delayInput', '#earlyExit', '#verify', '#autoCaptcha', '#glInput', '#hlInput']
     .forEach((sel) => {
       const el = $(sel);
       el.addEventListener(el.type === 'checkbox' || el.tagName === 'SELECT' ? 'change' : 'input', queueSave);
@@ -546,6 +549,17 @@ function wire() {
 
   $('#oneShotInput').addEventListener('keydown', (e) => {
     if (e.key === 'Enter') { $('#btnOneShot').click(); }
+  });
+
+  $('#btnBuster').addEventListener('click', async () => {
+    try {
+      await api('/api/buster/open', {});
+      toast('اتفتحت صفحة Buster — دوس «أضف إلى Chrome» مرة واحدة وخلاص', 'ok');
+    } catch (err) { toast(err.message, 'err'); }
+  });
+
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') { $('#histModal').hidden = true; }
   });
 
   $('#btnClearLog').addEventListener('click', () => { $('#logList').innerHTML = ''; });

@@ -1,6 +1,6 @@
 {
   "name": "rank-tracker-desktop",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "private": true,
   "type": "module",
   "description": "تطبيق ديسكتوب لتتبع ترتيب الكلمات المفتاحية على جوجل — دقة الإضافة ×10 وسرعة أعلى وبدون أي API",
@@ -12,5 +12,7 @@
   "devDependencies": {
     "jsdom": "^24.1.3"
   },
-  "engines": { "node": ">=20" }
+  "engines": {
+    "node": ">=20"
+  }
 }

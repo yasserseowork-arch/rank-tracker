@@ -12,6 +12,7 @@ import { checkKeyword } from './engine/reader.js';
 import { Store, DEFAULT_CONFIG } from './engine/store.js';
 import { openBrowser } from './engine/browser.js';
 import { toCsv, toTsvTwoCols } from './engine/exporter.js';
+import { BUSTER_STORE_URL } from './engine/captcha.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const UI_DIR = path.resolve(__dirname, '..', 'ui');
@@ -245,7 +246,7 @@ export class DesktopApp {
         count: r.results.length, summary: Store.summarize(r.results)
       })),
       browser: this.browserState(),
-      version: '1.0.0'
+      version: '1.0.1'
     };
   }
 
@@ -303,6 +304,17 @@ export class DesktopApp {
         const body = await readBody(req);
         const out = await this.checkOne(body.keyword);
         return json(res, out.ok ? 200 : 400, out);
+      }
+
+      if (req.method === 'POST' && urlPath === '/api/buster/open') {
+        // بنفتح صفحة Buster في بروفايل التتبع نفسه — يثبتها مرة واحدة وتفضل
+        try {
+          const session = await this.ensureSession();
+          await session.newPage(BUSTER_STORE_URL, { newWindow: true });
+          return json(res, 200, { ok: true, url: BUSTER_STORE_URL });
+        } catch (err) {
+          return json(res, 400, { ok: false, error: err.message });
+        }
       }
 
       if (req.method === 'POST' && urlPath === '/api/browser/open') {

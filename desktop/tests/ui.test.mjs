@@ -57,8 +57,22 @@ test('مفيش سكربتات مضمّنة ولا eval في الواجهة (أم
   assert.ok(!/new Function/.test(js), 'مفيش new Function');
 });
 
+test('🐞 [hidden] لازم يتغلب على display:flex/grid (وإلا البانر والمودال يفضلوا ظاهرين)', () => {
+  assert.match(css, /\[hidden\]\s*\{\s*display:\s*none\s*!important/, 'قاعدة [hidden] ناقصة');
+  // الحاويات اللي بتحدد display وبتستخدم hidden
+  assert.match(css, /\.modal\s*\{[^}]*display:\s*grid/);
+  assert.match(css, /\.captcha-banner\s*\{[^}]*display:\s*flex/);
+});
+
+test('مفاتيح «تلقائي» موجودة ومربوطة بالإعدادات', () => {
+  assert.ok(html.includes('id="autoCaptcha"'), 'مفتاح الحل التلقائي ناقص');
+  assert.ok(js.includes("$('#autoCaptcha').checked"), 'المفتاح مش مربوط بالحالة');
+  assert.ok(js.includes('autoCaptcha:'), 'المفتاح مش بيتحفظ في الإعدادات');
+  assert.ok(html.includes('id="btnBuster"'), 'زرار تثبيت Buster ناقص');
+});
+
 test('كل زر في الشريط العلوي ليه معالج', () => {
-  for (const id of ['btnStart', 'btnPause', 'btnStop', 'btnBrowser', 'btnSolved', 'btnCsv', 'btnTsv', 'btnOneShot']) {
+  for (const id of ['btnStart', 'btnPause', 'btnStop', 'btnBrowser', 'btnSolved', 'btnCsv', 'btnTsv', 'btnOneShot', 'btnBuster']) {
     assert.ok(html.includes('id="' + id + '"'), 'الزر ناقص: ' + id);
     assert.ok(js.includes("$('#" + id + "').addEventListener"), 'مفيش معالج للزر: ' + id);
   }

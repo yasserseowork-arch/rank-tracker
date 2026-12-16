@@ -11,6 +11,7 @@
 
 import { EventEmitter } from 'node:events';
 import { checkKeyword } from './reader.js';
+import { autoSolveCaptcha } from './captcha.js';
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
@@ -303,11 +304,42 @@ export class Runner extends EventEmitter {
         this._captchaCount++;
         captchaLoops++;
         this.log('⛔ تحقق جوجل على الكلمة: ' + kw.text, 'warn');
-        if (cfg.notifyOnCaptcha) { this.emit('notify', { title: 'تحقق جوجل', body: 'افتح نافذة المتصفح وحُل التحقق' }); }
-        if (captchaLoops > 6) {
-          this.log('🚫 تحقق متكرر أوي على نفس الكلمة — نسجلها كـ«محجوبة» ونكمل', 'warn');
+
+        // سقف صريح: مهما كان مصدر الحل، ممنوع نلف على نفس الكلمة للأبد
+        const maxLoops = Math.max(1, Number(cfg.captchaMaxLoops) || 6);
+        if (captchaLoops > maxLoops) {
+          this.log('🚫 تحقق متكرر أوي على نفس الكلمة (' + captchaLoops + ' مرات) — بنسجلها «محجوبة» ونكمل', 'warn');
           return Object.assign(res, { kind: 'blocked', blocked: 'captcha', at: Date.now() });
         }
+
+        // 🤖 (1) نحاول نحلها بنفسنا الأول — زي الإضافة بالظبط
+        if (cfg.autoCaptcha !== false && res.kind === 'captcha') {
+          this._setPhase('auto-captcha');
+          this._setStatus(STATUS.RUNNING, '🤖 بحاول أحل التحقق تلقائيًا…');
+          let solved = 'needs-human';
+          try {
+            solved = await autoSolveCaptcha({
+              page,
+              cdp: page && page.cdp ? page.cdp : null,
+              cfg,
+              log: (t) => this.log('   ' + t),
+              shouldStop: () => this._stopped
+            });
+          } catch (err) {
+            this.log('   تعذّر الحل التلقائي: ' + (err && err.message), 'warn');
+          }
+          if (solved === 'solved') {
+            this.log('🤖✅ التحقق اتحل تلقائيًا — رجوع لنفس الكلمة');
+            this._setStatus(STATUS.RUNNING, '');
+            await sleep(jitter(1500, 0.4));
+            continue;
+          }
+          if (solved === 'stopped') { return Object.assign(res, { kind: 'stopped' }); }
+          this.log('🤖 الحل التلقائي مش كفاية — بنستناك تحلها بإيدك', 'warn');
+        }
+
+        // (2) آخر حل: الإنسان
+        if (cfg.notifyOnCaptcha) { this.emit('notify', { title: 'تحقق جوجل', body: 'افتح نافذة المتصفح وحُل التحقق' }); }
         const still = await this._waitForHuman(page, cfg);
         if (!still) { return Object.assign(res, { kind: 'stopped' }); }
         await sleep(jitter(2500, 0.5));

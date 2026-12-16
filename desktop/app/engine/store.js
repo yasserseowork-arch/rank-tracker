@@ -22,7 +22,10 @@ export const DEFAULT_CONFIG = {
   delayMs: 2500,
   delayJitter: 0.4,
   maxRetries: 2,
-  captchaWaitMs: 300000,        // 5 دقايق صبر على الحل اليدوي
+  // 🤖 الطبقة التلقائية: بنحاول نحل التحقق بنفسنا (مربع → Buster → تحدي جديد)
+  autoCaptcha: true,
+  captchaAutoRetries: 2,
+  captchaWaitMs: 300000,        // 5 دقايق صبر على الحل اليدوي (آخر حل)
   // البحث
   gl: '',                       // فاضي = زي ما بتكتب في الشريط بالظبط
   hl: '',
@@ -157,6 +160,7 @@ export class Store {
 
   _scheduleSave() {
     if (this._saveTimer) { return; }
+    if (this._disposed) { return; }
     this._saveTimer = setTimeout(() => {
       this._saveTimer = null;
       this._persistResults();
@@ -164,8 +168,20 @@ export class Store {
     if (this._saveTimer.unref) { this._saveTimer.unref(); }
   }
 
+  /** إلغاء أي كتابة مؤجلة (قبل الإغلاق أو في الاختبارات) */
+  dispose() {
+    this._disposed = true;
+    if (this._saveTimer) { clearTimeout(this._saveTimer); this._saveTimer = null; }
+  }
+
   _persistResults() {
-    writeJsonAtomic(this.resultsFile, { runs: this.runs, history: this.history });
+    // القرص ممكن يتقفل/المجلد يتشال (USB، تنظيف، صلاحيات) — ما نوقعش التطبيق
+    try {
+      writeJsonAtomic(this.resultsFile, { runs: this.runs, history: this.history });
+      this.lastError = null;
+    } catch (err) {
+      this.lastError = err && err.message ? err.message : String(err);
+    }
   }
 
   /** ملخص أرقام للتشغيل */

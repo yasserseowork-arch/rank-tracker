@@ -24,8 +24,8 @@ const CFG = {
   stabilityReads: 2
 };
 
-function makeRunner(site, cfgOverride = {}, store = null) {
-  const page = new FakePage(site);
+function makeRunner(site, cfgOverride = {}, store = null, pageOpts = {}) {
+  const page = new FakePage(site, pageOpts);
   const runner = new Runner({
     cfg: Object.assign({}, CFG, cfgOverride),
     store,
@@ -93,7 +93,7 @@ test('الخروج المبكر: موجود في #2 → صفحة واحدة بس
 
 test('كابتشا: المحرك يستنى الحل ويكرر نفس الكلمة — مفيش تخطي', async () => {
   const site = { 'محجوبة': { captchaTimes: 1, pages: [buildSerpHtml({ items: items(['a.com', 'mystore.com.sa']) })] } };
-  const { runner, page } = makeRunner(site, { captchaWaitMs: 3000 });
+  const { runner, page } = makeRunner(site, { captchaWaitMs: 3000, autoCaptcha: false });
   const humanNeeded = once(runner, 'human-needed');
   const ended = once(runner, 'run:end');
   await runner.start([{ text: 'محجوبة' }]);
@@ -174,6 +174,8 @@ test('التخزين: النتايج والتاريخ والـ CSV بيتكتب�
   assert.match(csv, /كلمة/);
   const tsv = toTsvTwoCols(store.runs[0].results);
   assert.equal(tsv, 'كلمة\t2');
+  store.dispose();
+  store2.dispose();
   fs.rmSync(dir, { recursive: true, force: true });
 });
 
@@ -233,4 +235,43 @@ test('التحقق المزدوج بيكشف اختلاف العينين بدل 
   assert.equal(r.verify.structured, 2);
   assert.equal(r.verify.raw, 3, 'العين الخام شافت الخبر كمان');
   assert.equal(r.verify.agree, false, 'لازم يفصح عن الاختلاف');
+});
+
+test('🤖 تلقائي: التحقق بيتحل من غير ما المستخدم يتزعّج', async () => {
+  const site = { 'حل_تلقائي': { captchaTimes: 1, pages: [buildSerpHtml({ items: items(['a.com', 'mystore.com.sa']) })] } };
+  const { runner } = makeRunner(site, {
+    autoCaptcha: true,
+    captchaAutoRetries: 2,
+    captchaAutoWaitMs: 40,
+    captchaBusterWaitMs: 40
+  });
+  let humanAsked = false;
+  runner.on('human-needed', () => { humanAsked = true; });
+  const ended = once(runner, 'run:end');
+  await runner.start([{ text: 'حل_تلقائي' }]);
+  await ended;
+
+  assert.equal(humanAsked, false, 'ما سألش الإنسان — اتحلت لوحدها');
+  assert.equal(runner.results[0].rank, 2);
+  assert.ok(runner.results[0].kind === 'ok');
+});
+
+test('🤖 تلقائي فشل → بيرجع يسأل الإنسان (مفيش تخمين أعمى)', async () => {
+  const site = { 'عنيدة': { captchaTimes: 99, pages: [buildSerpHtml({ items: items(['a.com']) })] } };
+  // تحقق «عنيد»: الضغط التلقائي ما بيحلوش → لازم يرجع للإنسان في الآخر
+  const { runner } = makeRunner(site, {
+    autoCaptcha: true,
+    captchaAutoRetries: 1,
+    captchaAutoWaitMs: 30,
+    captchaBusterWaitMs: 30,
+    captchaWaitMs: 200,
+    captchaMaxLoops: 2
+  }, null, { autoSolveCaptcha: false });
+  let humanAsked = false;
+  runner.on('human-needed', () => { humanAsked = true; });
+  const ended = once(runner, 'run:end', 15000);
+  await runner.start([{ text: 'عنيدة' }]);
+  await ended;
+  assert.equal(humanAsked, true, 'لازم يسأل الإنسان في الآخر');
+  assert.ok(['blocked', 'captcha'].includes(runner.results[0].kind));
 });
