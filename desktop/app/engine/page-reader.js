@@ -80,8 +80,13 @@ export function pageRead(doc, opts) {
 
   /* ---------------- نوع الصفحة (قبل أي قراءة) ---------------- */
   function detectKind() {
+    // 🧷 قاعدة الحسم: لو الصفحة فيها نتايج عضوية حقيقية (#rso h3) فهي SERP —
+    // ممنوع أي نص في الصفحة (بانر كوكيز، مقتطف نتيجة، فوتر) يقلبها «تحقق».
+    var hasResults = false;
+    try { hasResults = qsa('#rso h3, #search h3').length > 0; } catch (e) { hasResults = false; }
     if (/\/sorry\//i.test(href)) { return 'captcha'; }
     if (qs('#captcha-form') || qs('#captcha')) { return 'captcha'; }
+    if (hasResults) { return 'serp'; }
     // حائط «تسجيل الدخول للمتابعة» (اتشخّص في الإضافة v1.21.51) — قبل نص الكابتشا
     if (/تسجيل الدخول للمتابعة|sign in to continue|يُرجى تسجيل الدخول لإثبات/i.test(body)) { return 'wall'; }
     if (/unusual traffic|automated queries|not a robot|حركة غير طبيعية|حركة البحث غير المعتادة|استعلامات آلية/i.test(body)) {

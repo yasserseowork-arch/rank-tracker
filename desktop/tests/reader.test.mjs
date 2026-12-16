@@ -214,3 +214,26 @@ test('حدود المطابقة: myshop.com جوه notmyshop.com مش لقيوة
   const r = pageRead(d.window.document, { domain: 'myshop.com', mode: 'structured' });
   assert.equal(r.audit.hits, 1, 'لازم يلاقي واحد بس (myshop.com نفسه)');
 });
+
+test('بانر الكوكيز جوّه SERP سليمة ما يقلبهاش «صفحة موافقة»', () => {
+  const html = buildSerpHtml({
+    items: items(['a.com', 'shop.mystore.com.sa', 'b.com']),
+    footer: 'قبل أن تتابع إلى Google — المملكة العربية السعودية'
+  }).replace('<div id="fbar">', '<div id="L2AGLb">Accept all</div><div id="fbar">');
+  const d = dom(html);
+  const r = pageRead(d.window.document, { mode: 'structured' });
+  assert.equal(r.kind, 'serp', 'فيه نتايج عضوية → SERP مهما كان النص');
+  assert.equal(r.total, 3);
+  assert.equal(matchResults(r.items, { storeDomain: 'mystore.com.sa', matchMode: 'domain' }).position, 2);
+});
+
+test('صفحة موافقة حقيقية (بلا نتايج) لسه بتتكشف', () => {
+  const d = dom(consentHtml(), 'https://consent.google.com/x');
+  assert.equal(pageRead(d.window.document, {}).kind, 'consent');
+});
+
+test('صفحة تحقق فيها نص «غياب نتايج» لسه بتتكشف كابتشا', () => {
+  const html = '<html><body><form id="captcha-form"></form><div id="rso"></div>'
+    + '<div>Our systems have detected unusual traffic</div></body></html>';
+  assert.equal(pageRead(dom(html).window.document, {}).kind, 'captcha');
+});
