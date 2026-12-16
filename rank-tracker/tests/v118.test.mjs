@@ -474,10 +474,10 @@ test('v119: السيرة الطويلة — حارس no-target وبلاغ الح
 
 test('v119: النسخة الحالية في المواضع الثلاثة والـ CHANGELOG مفتوح بيها', () => {
   const man = JSON.parse(read('manifest.json'));
-  assert.equal(man.version, '1.21.57');
-  assert.match(read('src/lib/constants.js'), /VERSION = '1\.21\.57'/);
-  assert.match(read('src/background/core/bridge.js'), /VERSION:\s*'1\.21\.57'/);
-  assert.match(read('CHANGELOG.md'), /^## \[1\.21\.57\]/m);
+  assert.equal(man.version, '1.21.58');
+  assert.match(read('src/lib/constants.js'), /VERSION = '1\.21\.58'/);
+  assert.match(read('src/background/core/bridge.js'), /VERSION:\s*'1\.21\.58'/);
+  assert.match(read('CHANGELOG.md'), /^## \[1\.21\.58\]/m);
 });
 
 /* ---------------- v1.19.1 — المراكز الغويط (#30+) ما تضيعش ---------------- */
@@ -2205,9 +2205,10 @@ test('v12156: PapaParse طريق سريع بمخرج متطابق + fallback ص�
 
 test('v12156: السحب-فلت في جدول الكلمات = إعادة ترتيب محفوظة بنفس الكائنات', () => {
   assert.match(panel, /tr\.dataset\.kwId = kw\.id/, 'الصفوف ما بتحملش معرفها');
-  assert.match(panel, /globalThis\.Sortable\.mount\(\$\('kwBody'\)/, 'Sortable مش مركّب على الجدول');
+  assert.match(panel, /globalThis\.Sortable\.mount\(kwBodyEl, \{/, 'Sortable مش مركّب على الجدول');
   assert.match(panel, /C\.MSG\.KEYWORDS_REORDER, \{ ids: ids \}/, 'الأمر ما بيتبعتش');
-  assert.match(panel, /if \(!r \|\| r\.ok === false\) \{ await refresh\(\); \}/, 'الفشل ما بيرجّعش الحقيقة للمخزن');
+  assert.match(panel, /forceNextRender = true; \/\/ 🖐 حتى لو الترتيب مساوي في البصمة/, 'إجبار الرسم بعد السحب اتفك');
+  assert.match(panel, /await refresh\(\); \/\/ دايمًا: الواجهة = ترتيب المخزن الحقيقي/, 'الواجهة ما بتترجعش للمخزن الحقيقي');
   const bridge = read('src/background/core/bridge.js');
   assert.ok(bridge.includes("KEYWORDS_REORDER: 'srt/keywords/reorder'"), 'رسالة إعادة الترتيب مش في العقد');
   const router = read('src/background/core/router.js');
@@ -2279,4 +2280,26 @@ test('v12157: 🔬 مسطرة الـDOM المستقلة عن قرايتنا ا�
   assert.ok(q.includes('domAudit: serp.domAudit || null'), 'الصف ما بينقلش المسطرة للنتيجة');
   assert.ok(q.includes('ده خلل عندنا مش في جوجل'), 'رسالة «خلل عندنا» اتشالت — المستخدم هيتلمس');
   assert.ok(q.includes('جوجل ما رماش الدومين في البروفيل'), 'فرع «مش في الصفحة» اتبتر');
+});
+
+/* ---------------- v1.21.58: الترتيب بقى جزء من الحقيقة المرسومة + فحص ذاتي ---------------- */
+
+test('v12158: البصمة بتحس بالتسلسل — السحب/التأجيل بيرسم فعلًا', () => {
+  assert.match(panel, /let forceNextRender = false;/, 'راية الرسم الإجباري اتشالت');
+  assert.match(panel, /\(snapshot\.keywords \|\| \[\]\)\.map\(\(k\) => \(k && k\.id\) \|\| ''\)\.join\(','\)/, 'تسلسل الـIDs رجع للبصمة');
+  const ra = panel.slice(panel.indexOf('function renderAll()'), panel.indexOf('function renderAll()') + 1400);
+  assert.ok(ra.indexOf('forceNextRender') < ra.indexOf('if (sig === lastRenderSig)'), 'الراية بتتقرأ بعد الفيلتر — هتتبلع');
+  const df = panel.slice(panel.indexOf('async function deferKeywordToTail'));
+  assert.ok(df.indexOf('forceNextRender = true') < df.indexOf('list.splice'), '✋ التأجيل ما بيجبرش إعادة رسم');
+});
+
+test('v12158: 🩺 فحص ذاتي عند الإقلاع — بلا آثار جانبية (ما بيدوسش على الأزرار)', () => {
+  assert.match(panel, /function auditUi\(\) \{/, 'الفحص الذاتي اتشال');
+  assert.match(panel, /auditUi\(\); \/\/ 🩺/, 'الفحص ما اتناداش في الإقلاع');
+  assert.ok(!/dispatchEvent\(new MouseEvent/.test(panel), 'الفضر بيطرق الأزرار الحقيقية — هيفتح对话框/استيراد');
+  assert.match(panel, /typeof globalThis\.Sortable === 'undefined'/, 'مكتبة السحب ما بتتفحصش');
+  assert.match(panel, /typeof globalThis\.Papa === 'undefined'/, 'مكتبة CSV ما بتتفحصش');
+  assert.match(panel, /عقد الرسائل قديم — ركّب النسخة كاملة/, 'كشف النسخة القديمة/النصف-مركّبة اتلغى');
+  assert.match(panel, /🩺 فحص الواجهة لقى مشكلة/, 'المشكلة ما بتبانش للمستخدم في السجل');
+  assert.match(panel, /if \(!kwBodyEl\) \{ throw new Error\('no kwBody'\); \}/, 'السحب مركّب على عنصر قد يكون null من غير حراسة');
 });

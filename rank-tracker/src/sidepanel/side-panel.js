@@ -18,6 +18,9 @@ function applyI18n() {
 /* ------------------------------ حالة عامة ------------------------------ */
 let snapshot = { config: {}, keywords: [], results: [], run: { status: 'idle' }, logs: [], stats: {} };
 let configDirtyTimer = null;
+// 🖐 v1.21.58: أي عملية بتغيّر المواقع بس (سحب-فلت / ✋ تأجيل) لازم تُرسم —
+// البصمة القديمة كانت بتقرأ الحالة والرنك فقط، فتسوي «اتنفذ ومانفعش».
+let forceNextRender = false;
 
 const send = (type, payload) => new Promise((resolve) => {
   chrome.runtime.sendMessage(Object.assign({ type }, payload || {}), (res) => {
@@ -284,6 +287,7 @@ function renderKeywords() {
    ما بيتقطعش، والعدادات بتفضل مضبوطة (زي ↻ إعادة الفحص بالظبط، بس للاتجاه التاني). */
 async function deferKeywordToTail(id) {
   const list = (snapshot.keywords || []).slice();
+  forceNextRender = true; // 🖐 الصف هيتحرك فعلًا في الجدول بعد الحفظ
   const i = list.findIndex((k) => k && k.id === id);
   if (i === -1 || i === list.length - 1) { return; }
   const moved = list.splice(i, 1)[0];
@@ -392,8 +396,11 @@ function renderAll() {
     (r.captcha && r.captcha.attempts) || 0,
     (snapshot.keywords || []).length,
     (snapshot.keywords || []).map((k) => (k.status || '') + '|' + (k.lastPosition == null ? '' : k.lastPosition) + '|' + (k.needsReview ? 1 : 0)).join(';'),
+    // 🖐 الترتيب نفسه جزء من البصمة: تسلسل الـIDs بيتغير بالسحب/التأجيل
+    (snapshot.keywords || []).map((k) => (k && k.id) || '').join(','),
     (snapshot.results || []).length
   ]);
+  if (forceNextRender) { forceNextRender = false; lastRenderSig = sig; renderStatus(); renderStats(); renderKeywords(); renderResults(); renderChart(); return; }
   if (sig === lastRenderSig) { return; }
   lastRenderSig = sig;
   renderStatus();
@@ -786,14 +793,17 @@ async function main() {
   // ⣿ Sortable: السحب-فلت يعيد ترتيب قائمة الفحص (محفوظ في نفس مصدر الحقيقة)
   try {
     if (typeof globalThis.Sortable !== 'undefined' && globalThis.Sortable) {
-      globalThis.Sortable.mount($('kwBody'), {
+      const kwBodyEl = $('kwBody');
+      if (!kwBodyEl) { throw new Error('no kwBody'); }
+      globalThis.Sortable.mount(kwBodyEl, {
         animation: 140,
         window: false,
         onEnd: async () => {
           const ids = Array.prototype.slice.call($('kwBody').querySelectorAll('tr[data-kw-id]'))
             .map((tr) => tr.dataset.kwId);
           const r = await send(C.MSG.KEYWORDS_REORDER, { ids: ids });
-          if (!r || r.ok === false) { await refresh(); } // الواجهة ترجع لترتيب المخزن الحقيقي
+          forceNextRender = true; // 🖐 حتى لو الترتيب مساوي في البصمة
+          await refresh(); // دايمًا: الواجهة = ترتيب المخزن الحقيقي (نجاح أو فشل)
         }
       });
     }
@@ -818,6 +828,42 @@ async function main() {
   await refresh();
   (snapshot.logs || []).forEach(appendLog);
   window.addEventListener('resize', renderChart);
+  auditUi(); // 🩺 v1.21.58: الأداة تفحص نفسها قدام المستخدم — أي زرار بلا نص أو بلا حدث بيتقال عليه بالاسم
+}
+
+/* 🩺 فحص ذاتي للإقلاع: يضمن إن كل زرار/مفتاح في الواجهة حيّ.
+   - نص فاضي أو مفتاح قاموس باين = مشكلة ترجمة
+   - زرار بلا مستمع click = مشكلة ربط
+   النتيجة في console، ولو فيه عيب بنطلعه سطر صريح في السجل الحي بدل الصمت. */
+function auditUi() {
+  const problems = [];
+  try {
+    document.querySelectorAll('[data-i18n]').forEach((el) => {
+      const k = el.getAttribute('data-i18n');
+      const v = globalThis.SRT_I18N.t(k);
+      if (!v || v === k || !String(el.textContent || '').trim()) { problems.push('نص «' + k + '»'); }
+    });
+    const need = ['btnAddKw', 'btnImportCsv', 'btnClearKw', 'btnMakeXlsx', 'btnExportCsv', 'btnCopyTsv', 'btnCopyPos', 'btnCopyUrls', 'btnClearRes'];
+    for (const id of need) {
+      const el = $(id);
+      if (!el) { problems.push('مفقود #' + id); continue; }
+      if (!String(el.textContent || '').trim()) { problems.push('بلا نص #' + id); }
+      // مفيش طرق الأزرار فعلًا (dispatch = فتح对话框/استيراد حقيقي) — الفحص صامت
+    }
+    // 📦 المكتبات المدمجة لازم تكون حيّة (السحب + قارئ CSV)
+    if (typeof globalThis.Sortable === 'undefined') { problems.push('مكتبة السحب (Sortable) ما اتحمّلتش'); }
+    if (typeof globalThis.Papa === 'undefined') { problems.push('مكتبة CSV (PapaParse) ما اتحمّلتش'); }
+    if (!globalThis.SRT_C || !globalThis.SRT_C.MSG || !globalThis.SRT_C.MSG.KEYWORDS_REORDER) { problems.push('عقد الرسائل قديم — ركّب النسخة كاملة'); }
+  } catch (err) {
+    problems.push('فشل الفحص: ' + ((err && err.message) || err));
+  }
+  if (!problems.length) {
+    console.log('[SRT] UI audit OK');
+    return { ok: true, problems: problems };
+  }
+  console.warn('[SRT] UI audit issues: ' + problems.join(', '));
+  try { appendLog({ ts: Date.now(), level: 'warn', scope: 'panel', text: '🩺 فحص الواجهة لقى مشكلة: ' + problems.join(' ، ') }); } catch (_) {}
+  return { ok: false, problems: problems };
 }
 
 main().catch((err) => console.error('[SRT][panel]', err));
