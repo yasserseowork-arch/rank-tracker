@@ -474,10 +474,10 @@ test('v119: السيرة الطويلة — حارس no-target وبلاغ الح
 
 test('v119: النسخة الحالية في المواضع الثلاثة والـ CHANGELOG مفتوح بيها', () => {
   const man = JSON.parse(read('manifest.json'));
-  assert.equal(man.version, '1.21.54');
-  assert.match(read('src/lib/constants.js'), /VERSION = '1\.21\.54'/);
-  assert.match(read('src/background/core/bridge.js'), /VERSION:\s*'1\.21\.54'/);
-  assert.match(read('CHANGELOG.md'), /^## \[1\.21\.54\]/m);
+  assert.equal(man.version, '1.21.55');
+  assert.match(read('src/lib/constants.js'), /VERSION = '1\.21\.55'/);
+  assert.match(read('src/background/core/bridge.js'), /VERSION:\s*'1\.21\.55'/);
+  assert.match(read('CHANGELOG.md'), /^## \[1\.21\.55\]/m);
 });
 
 /* ---------------- v1.19.1 — المراكز الغويط (#30+) ما تضيعش ---------------- */
@@ -2153,4 +2153,23 @@ test('v12154: سطر السياق لكل كلمة + 🖐 مقارنة حرة ع�
   // العقائد: .53 نضافة اللينك + .52 الرقابة + الحائط
   assert.ok(q.includes('let boxOk = cfg.searchViaBox === true;'), 'بوكس .53 اتفك');
   assert.ok(serp.includes('const midKind = D.errorsig.detectError'), 'تريبواير .45 اتلمس');
+});
+
+test('v12155: «زي ما أي حد بيكتب في الشريط» — typed transition وبلا إرث referrer', () => {
+  const tc = read('src/background/core/tabctl.js');
+  assert.ok(tc.includes("properties: { transition: 'typed' }"), 'التنقل لسه بيسيب referrer من الكلمة اللي قبلها');
+  assert.ok(tc.includes('await chrome.tabs.update(tabId, { url: url });'), 'fallback الكروم القديم مفقود');
+  const navI = tc.indexOf('export async function navigate');
+  assert.ok(tc.indexOf("transition: 'typed'", navI) < tc.indexOf('catch', navI), 'الـtyped مش هو المحاولة الأولى جوه navigate');
+  const q = read('src/background/core/queue.js');
+  assert.ok(q.includes('نمط التنقل: عنوان مباشر (typed)'), 'مفيش إفصاح عن النمط عند بداية الرن');
+  // مفيش أي تحايل جديد: نفس اللينك المبني، نفس التاب، ولا نوافذ
+  assert.ok(!/chrome\.windows\.create/.test(tc + q), 'windows.create — محظور!');
+  assert.ok(!/searchParams/.test(tc), 'tabctl مابيلعبش في اللينك — ده شغل urlkit');
+  // عقيدة .53 سايدة: navigate برابط الأداة المبني هو المسار الافتراضي
+  assert.ok(q.includes("await tabctl.navigate(tab.id, url);\n    }"), 'مسار الرابط الكامل اتلمس');
+  // العقائد القديمة: الحائط، الرقابة، floor
+  const serp = read('src/content/serp.js');
+  assert.ok(serp.includes('canonicalFetchBase()'), 'أساس الدفعات النضيف اتفك');
+  assert.ok(q.includes('Date.now() - beat > 180000'), 'الرقابة الذاتية اتفكت');
 });

@@ -101,8 +101,18 @@ export async function close(tabId) {
 
 /** تحديث رابط تبويب قائم (تنقّل داخل نفس التبويب) */
 export async function navigate(tabId, url) {
-  await chrome.tabs.update(tabId, { url });
-  return true;
+  // 🖐 1.21.55 (طلب المستخدم: «عايز سيرب طبيعي زي أي حد بيكتب كلمة»): التنقل العادي
+  // من تاب على صفحة نتائج بيبعت Referer من الكلمة اللي قبلها — جوجل يقرأ ده «مواصلة
+  // رحلة بحث» فبيربط السياق (سلسلة sei) وبيدخل الرفيق من وراه على إعادة تركيب اللينك.
+  // transition: 'typed' (كروم 121+) = نفس حركة كتابة العنوان في الشريط بالحرف:
+  // مفيش referrer ومفيش إرث — كل كلمة زيارة مستقلة. نُسخت لـ:
+  try {
+    await chrome.tabs.update(tabId, { url: url, properties: { transition: 'typed' } });
+    return true;
+  } catch (_) {
+    await chrome.tabs.update(tabId, { url: url }); // كروم أقدم: التنقل العادي — مفيش كسر
+    return true;
+  }
 }
 
 /** إعادة تحميل تبويب (لصفحات الخطأ) */
