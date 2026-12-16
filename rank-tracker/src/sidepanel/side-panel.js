@@ -10,12 +10,49 @@ const $ = (id) => document.getElementById(id);
 
 const t = (key) => globalThis.SRT_I18N.t(key);
 
+// 🛡 v1.21.59: ولا خطوة إقلاع يقتل الباقي — زرار يبطّل ≠ لوحة ميتة
+let bootErrors = [];
+function bootStep(name, fn) {
+  try { fn(); return true; } catch (err) {
+    bootErrors.push(name + ': ' + ((err && err.message) || err));
+    console.warn('[SRT][boot] ' + name, err);
+    return false;
+  }
+}
+function on(id, ev, fn) {
+  const el = $(id);
+  if (!el) { bootErrors.push('missing #' + id); return false; }
+  try { el.addEventListener(ev, fn); wired.push('#' + id + '.' + ev); return true; } catch (err) {
+    bootErrors.push('bind #' + id + ': ' + ((err && err.message) || err));
+    return false;
+  }
+}
+let wired = [];
+let dragMounted = false;
+// 📇 v1.21.59: تقرير自检 باين بضغطة — النسخة، المكتبات، الأزرار المتربطة، الأخطاء
+function bootReport() {
+  const lines = [];
+  lines.push('SEO Kw Tracker — v' + (C && C.VERSION ? C.VERSION : '؟'));
+  lines.push('Build: ' + BUILD_STAMP);
+  lines.push('Language: ' + (globalThis.SRT_I18N ? globalThis.SRT_I18N.lang : '؟'));
+  lines.push('Libraries: Sortable=' + (typeof globalThis.Sortable !== 'undefined' ? 'OK' : 'MISSING')
+    + ' | Papa=' + (typeof globalThis.Papa !== 'undefined' ? 'OK' : 'MISSING')
+    + ' | dragMounted=' + (dragMounted ? 'YES' : 'NO'));
+  lines.push('Contracts: reorder=' + (C && C.MSG && C.MSG.KEYWORDS_REORDER ? 'OK' : 'OLD BUILD')
+    + ' | domAudit=' + (C && C.MSG && C.MSG.KEYWORDS_REORDER ? 'OK' : 'OLD BUILD'));
+  lines.push('Buttons wired: ' + wired.length + ' / keywords: ' + ((snapshot.keywords || []).length)
+    + ' / results: ' + ((snapshot.results || []).length));
+  lines.push('Boot issues: ' + (bootErrors.length ? bootErrors.join(' ; ') : 'none'));
+  return lines.join('\n');
+}
+
 function applyI18n() {
   globalThis.SRT_I18N.apply(document);
   document.title = t('panelTitle');
 }
 
 /* ------------------------------ حالة عامة ------------------------------ */
+const BUILD_STAMP = '1.21.59 / ui-hardening + real version badge'; // 📇 يتغير مع كل ريليز — إثبات بصري إن الملف الجديد اتقرى فعلًا
 let snapshot = { config: {}, keywords: [], results: [], run: { status: 'idle' }, logs: [], stats: {} };
 let configDirtyTimer = null;
 // 🖐 v1.21.58: أي عملية بتغيّر المواقع بس (سحب-فلت / ✋ تأجيل) لازم تُرسم —
@@ -673,15 +710,19 @@ async function refresh() {
 
 /* --------------------------------- الإقلاع --------------------------------- */
 async function main() {
-  globalThis.SRT_I18N.init(document, applyI18n);
-  $('btnLang').addEventListener('click', () => {
+  bootStep('i18n', () => globalThis.SRT_I18N.init(document, applyI18n));
+  on('btnLang', 'click', () => {
     const next = globalThis.SRT_I18N.lang === 'ar' ? 'en' : 'ar';
     globalThis.SRT_I18N.setLang(next, document);
     applyI18n();
     renderAll();
   });
-  const vt = $('versionTag');
-  if (vt) { vt.textContent = 'v' + C.VERSION; }
+  // 📇 البادج بقى حقيقي + قابل للدوس (كان بيقرأ #versionTag وده مش موجود في الـDOM)
+  bootStep('versionTag', () => {
+    const vt = $('versionTag');
+    if (vt) { vt.textContent = 'v' + C.VERSION; vt.title = 'Build ' + BUILD_STAMP + ' — اضغط لعرض تقرير الفحص'; vt.addEventListener('click', () => alert(bootReport())); }
+    else { bootErrors.push('missing #versionTag'); }
+  });
 
   // 🧹 v1.21.13: تصفير كامل (إعدادات + كلمات + نتائج) — نص التأكيد في القاموس بيوضحها
   const brs = $('btnReset');
@@ -699,7 +740,7 @@ async function main() {
   SRT.msg.connectKeepalive('srt-sidepanel');
 
   // ⚙️ تبويبات الأدوات المدمجة (الرئيسية / الموقع / النتائج)
-  document.querySelectorAll('.tab-btn').forEach((btn) => {
+  bootStep('tabs', () => document.querySelectorAll('.tab-btn').forEach((btn) => {
     btn.addEventListener('click', () => {
       document.querySelectorAll('.tab-btn').forEach((b) => b.classList.toggle('active', b === btn));
       document.querySelectorAll('.tab-pane').forEach((pane) => {
@@ -707,13 +748,13 @@ async function main() {
       });
       window.dispatchEvent(new Event('resize')); // إعادة رسم الشارت عند العودة للرئيسية
     });
-  });
+  }));
 
   // ⚠️ تحذير يظهر عند كل فتحة للوحة — على طول في البداية
-  $('warnOverlay').classList.remove('hidden');
+  bootStep('warn', () => { const wo = $('warnOverlay'); if (wo) { wo.classList.remove('hidden'); } });
   // v1.21.11: أول ما يدوس «فهمت» الصورة بتطير من فوق البوب‌أب لمكانها في الهيدر
   // بمسار مقوّس خفيف — Web Animations API (transforms بس على GPU، مفيش مكتبات ولا layout thrash)
-  $('btnWarnOk').addEventListener('click', () => {
+  on('btnWarnOk', 'click', () => {
     const overlay = $('warnOverlay');
     if (overlay.classList.contains('hidden')) { return; }
     const hide = () => { overlay.classList.add('hidden'); };
@@ -748,22 +789,22 @@ async function main() {
     setTimeout(() => { try { if (document.body.contains(clone)) { clone.remove(); slot.style.visibility = ''; } } catch (_) {} }, 1500);
   });
 
-  bindConfigForm();
+  bootStep('configForm', bindConfigForm);
 
-  $('btnStart').addEventListener('click', async () => {
+  on('btnStart', 'click', async () => {
     const res = await send(C.MSG.QUEUE_START);
     if (res && res.ok === false && res.reason === 'no-target') { alert(t('errNoTarget')); }
     if (res && res.ok === false && res.reason === 'no-keywords') { alert(t('errNoKeywords')); }
     if (res && res.ok === false && res.reason === 'daily-cap') { alert(t('errDailyCap')); }
     await refresh();
   });
-  $('btnPause').addEventListener('click', async () => { await send(C.MSG.QUEUE_PAUSE, { reason: 'user' }); await refresh(); });
-  $('btnResume').addEventListener('click', async () => { await send(C.MSG.QUEUE_RESUME); await refresh(); });
-  $('btnStop').addEventListener('click', async () => { await send(C.MSG.QUEUE_STOP); await refresh(); });
+  on('btnPause', 'click', async () => { await send(C.MSG.QUEUE_PAUSE, { reason: 'user' }); await refresh(); });
+  on('btnResume', 'click', async () => { await send(C.MSG.QUEUE_RESUME); await refresh(); });
+  on('btnStop', 'click', async () => { await send(C.MSG.QUEUE_STOP); await refresh(); });
 
-  $('btnAddKw').addEventListener('click', addFromInput);
-  $('btnImportCsv').addEventListener('click', () => $('csvFile').click());
-  $('csvFile').addEventListener('change', (ev) => {
+  on('btnAddKw', 'click', addFromInput);
+  on('btnImportCsv', 'click', () => $('csvFile').click());
+  on('csvFile', 'change', (ev) => {
     const file = ev.target.files && ev.target.files[0];
     if (file) { importCsvFile(file); }
     ev.target.value = '';
@@ -780,21 +821,22 @@ async function main() {
       if (f) { importCsvFile(f); }
     });
   }
-  $('btnClearKw').addEventListener('click', async () => {
+  on('btnClearKw', 'click', async () => {
     if (confirm(t('confirmClearKw'))) { await send(C.MSG.KEYWORDS_CLEAR); await refresh(); }
   });
 
   bindRestStrip();
-  $('btnMakeXlsx').addEventListener('click', makeXlsx);
-  $('btnExportCsv').addEventListener('click', exportCsv);
-  $('btnCopyTsv').addEventListener('click', copyTsv);
-  $('btnCopyPos').addEventListener('click', () => copyColumn('pos'));
-  $('btnCopyUrls').addEventListener('click', () => copyColumn('url'));
+  on('btnMakeXlsx', 'click', makeXlsx);
+  on('btnExportCsv', 'click', exportCsv);
+  on('btnCopyTsv', 'click', copyTsv);
+  on('btnCopyPos', 'click', () => copyColumn('pos'));
+  on('btnCopyUrls', 'click', () => copyColumn('url'));
   // ⣿ Sortable: السحب-فلت يعيد ترتيب قائمة الفحص (محفوظ في نفس مصدر الحقيقة)
   try {
     if (typeof globalThis.Sortable !== 'undefined' && globalThis.Sortable) {
       const kwBodyEl = $('kwBody');
       if (!kwBodyEl) { throw new Error('no kwBody'); }
+      dragMounted = true;
       globalThis.Sortable.mount(kwBodyEl, {
         animation: 140,
         window: false,
@@ -808,10 +850,10 @@ async function main() {
       });
     }
   } catch (_) { /* السحب ميزة إضافية — غيابها ما يوقفش اللوحة */ }
-  $('btnClearRes').addEventListener('click', async () => {
+  on('btnClearRes', 'click', async () => {
     if (confirm(t('confirmClearRes'))) { await send(C.MSG.RESULTS_CLEAR); await refresh(); }
   });
-  $('btnClearLogs').addEventListener('click', () => { $('logConsole').textContent = ''; });
+  on('btnClearLogs', 'click', () => { $('logConsole').textContent = ''; });
   // بث الحالة من الـ Service Worker
   chrome.runtime.onMessage.addListener((message) => {
     if (!message || !message.type) { return; }
@@ -828,7 +870,7 @@ async function main() {
   await refresh();
   (snapshot.logs || []).forEach(appendLog);
   window.addEventListener('resize', renderChart);
-  auditUi(); // 🩺 v1.21.58: الأداة تفحص نفسها قدام المستخدم — أي زرار بلا نص أو بلا حدث بيتقال عليه بالاسم
+  bootStep('auditUi', auditUi); // 🩺 v1.21.58: الأداة تفحص نفسها قدام المستخدم — أي زرار بلا نص أو بلا حدث بيتقال عليه بالاسم
 }
 
 /* 🩺 فحص ذاتي للإقلاع: يضمن إن كل زرار/مفتاح في الواجهة حيّ.

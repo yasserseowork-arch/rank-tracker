@@ -305,6 +305,17 @@ textarea { width: 100%; resize: vertical; min-height: 74px; }
 .pos-badge.ai { color: var(--info); }
 .pos-badge.presence { color: #e8b339; cursor: help; }
 
+.version-tag {
+  border: 1px solid rgba(212, 160, 23, .5);
+  background: rgba(212, 160, 23, .12);
+  color: var(--gold, #d4a017);
+  font: 600 11px/1.6 system-ui, sans-serif;
+  padding: 3px 8px;
+  border-radius: 999px;
+  cursor: pointer;
+  letter-spacing: .2px;
+}
+.version-tag:hover { background: rgba(212, 160, 23, .22); }
 .icon-btn {
   background: transparent; border: none; color: var(--muted);
   cursor: pointer; font-size: .85rem; padding: 2px 5px; border-radius: 6px;

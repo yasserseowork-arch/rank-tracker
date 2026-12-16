@@ -474,10 +474,10 @@ test('v119: السيرة الطويلة — حارس no-target وبلاغ الح
 
 test('v119: النسخة الحالية في المواضع الثلاثة والـ CHANGELOG مفتوح بيها', () => {
   const man = JSON.parse(read('manifest.json'));
-  assert.equal(man.version, '1.21.58');
-  assert.match(read('src/lib/constants.js'), /VERSION = '1\.21\.58'/);
-  assert.match(read('src/background/core/bridge.js'), /VERSION:\s*'1\.21\.58'/);
-  assert.match(read('CHANGELOG.md'), /^## \[1\.21\.58\]/m);
+  assert.equal(man.version, '1.21.59');
+  assert.match(read('src/lib/constants.js'), /VERSION = '1\.21\.59'/);
+  assert.match(read('src/background/core/bridge.js'), /VERSION:\s*'1\.21\.59'/);
+  assert.match(read('CHANGELOG.md'), /^## \[1\.21\.59\]/m);
 });
 
 /* ---------------- v1.19.1 — المراكز الغويط (#30+) ما تضيعش ---------------- */
@@ -2238,8 +2238,8 @@ test('v12156: 🧷 مرساة الكلمة الشغالة — السحب في ن
 
 test('v12156: نسخ عمود واحد (ترتيب/روابط) — بنفس سياسة «المتفحص بس»', () => {
   assert.match(panel, /async function copyColumn\(kind\)/, 'دالة النسخ العمودي مش موجودة');
-  assert.match(panel, /\$\('btnCopyPos'\)\.addEventListener\('click', \(\) => copyColumn\('pos'\)\)/, 'زرار الترتيب معزول');
-  assert.match(panel, /\$\('btnCopyUrls'\)\.addEventListener\('click', \(\) => copyColumn\('url'\)\)/, 'زرار الروابط معزول');
+  assert.match(panel, /on\('btnCopyPos', 'click', \(\) => copyColumn\('pos'\)\)/, 'زرار الترتيب معزول');
+  assert.match(panel, /on\('btnCopyUrls', 'click', \(\) => copyColumn\('url'\)\)/, 'زرار الروابط معزول');
   assert.match(panel, /const text = cells\.join\('\\n'\);/, 'العمود بيتبني بشكل غلط');
   const html = read('src/sidepanel/side-panel.html');
   assert.ok(/id="btnCopyPos"/.test(html) && /id="btnCopyUrls"/.test(html), 'الأزرار مش في الـDOM');
@@ -2295,11 +2295,45 @@ test('v12158: البصمة بتحس بالتسلسل — السحب/التأجي
 
 test('v12158: 🩺 فحص ذاتي عند الإقلاع — بلا آثار جانبية (ما بيدوسش على الأزرار)', () => {
   assert.match(panel, /function auditUi\(\) \{/, 'الفحص الذاتي اتشال');
-  assert.match(panel, /auditUi\(\); \/\/ 🩺/, 'الفحص ما اتناداش في الإقلاع');
+  assert.match(panel, /bootStep\('auditUi', auditUi\)/, 'الفحص ما اتناداش في الإقلاع');
   assert.ok(!/dispatchEvent\(new MouseEvent/.test(panel), 'الفضر بيطرق الأزرار الحقيقية — هيفتح对话框/استيراد');
   assert.match(panel, /typeof globalThis\.Sortable === 'undefined'/, 'مكتبة السحب ما بتتفحصش');
   assert.match(panel, /typeof globalThis\.Papa === 'undefined'/, 'مكتبة CSV ما بتتفحصش');
   assert.match(panel, /عقد الرسائل قديم — ركّب النسخة كاملة/, 'كشف النسخة القديمة/النصف-مركّبة اتلغى');
   assert.match(panel, /🩺 فحص الواجهة لقى مشكلة/, 'المشكلة ما بتبانش للمستخدم في السجل');
   assert.match(panel, /if \(!kwBodyEl\) \{ throw new Error\('no kwBody'\); \}/, 'السحب مركّب على عنصر قد يكون null من غير حراسة');
+});
+
+/* ---------------- v1.21.59: اللوحة ما تموتش مرة واحدة + بادج حقيقي + حراسة IDs ---------------- */
+
+test("v12159: كل $() معرف في اللوحة موجود فعلًا في الـDOM (داء #versionTag)", () => {
+  const html = read('src/sidepanel/side-panel.html');
+  const have = new Set((html.match(/id="([A-Za-z0-9_]+)"/g) || []).map((x) => x.split('"')[1]));
+  const refs = new Set([...panel.matchAll(/\$\('([A-Za-z0-9_]+)'\)/g)].map((m) => m[1]));
+  const missing = [...refs].filter((id) => !have.has(id));
+  assert.deepEqual(missing, [], 'معرفات بتتقرأ في JS وموجودةش في HTML: ' + missing.join(', '));
+  const dup = (html.match(/id="([^"]+)"/g) || []).map((x) => x.slice(4, -1));
+  assert.equal(new Set(dup).size, dup.length, 'معرّف مكرر في الـHTML');
+});
+
+test('v12159: كل مفتاح ترجمة مستخدم (HTML أو t()) له نص في القاموس', () => {
+  const i18 = read('src/lib/i18n-ui.js');
+  const html = read('src/sidepanel/side-panel.html');
+  const keys = new Set([...html.matchAll(/data-i18n(?:-ph)?="([A-Za-z0-9_]+)"/g)].map((m) => m[1]));
+  for (const m of panel.matchAll(/\bt\('([A-Za-z0-9_]+)'\)/g)) { keys.add(m[1]); }
+  const missing = [...keys].filter((k) => !new RegExp('\\b' + k + '\\s*:').test(i18));
+  assert.deepEqual(missing, [], 'مفاتيح بلا نص (هتبانى فوق الأزرار زي ما اشتكى المستخدم): ' + missing.join(', '));
+});
+
+test('v12159: 📇 إقلاع محصّن — زرار يبطّل ما يقتلش باقي اللوحة', () => {
+  assert.match(panel, /function bootStep\(name, fn\) \{/, 'عازل خطوات الإقلاع اتشال');
+  assert.match(panel, /function on\(id, ev, fn\) \{/, 'ربط الأزرار الآمن اتشال');
+  assert.match(panel, /const BUILD_STAMP = '1\.21\.59/, 'بصمة البناء اتشالت');
+  assert.match(panel, /vt\.addEventListener\('click', \(\) => alert\(bootReport\(\)\)\)/, 'البادج مش قابل للدوس');
+  const html = read('src/sidepanel/side-panel.html');
+  assert.ok(/id="versionTag"/.test(html), 'الباج مش في الـDOM (كان بيقرأ عنصر مش موجود من أول يوم)');
+  const css = read('src/sidepanel/side-panel.css');
+  assert.ok(/\.version-tag/.test(css), 'بادج النسخة من غير تنسيق');
+  assert.ok(panel.includes("bootStep('i18n'") && panel.includes("bootStep('tabs'") && panel.includes("bootStep('warn'") && panel.includes("bootStep('configForm'"), 'خطوات الإقلاع الحرجة لسه عارية');
+  assert.ok(!/\$\('warnOverlay'\)\.classList\.remove/.test(panel), 'التحذير بيركب على عنصر ممكن يكون null');
 });
