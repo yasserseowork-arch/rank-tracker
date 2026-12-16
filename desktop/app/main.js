@@ -29,6 +29,19 @@ function parseArgs(argv) {
   return out;
 }
 
+// ── حارس الإصدار: Node 20+ لازم (فيه WebSocket المدمج). رسالة ASCII عشان
+//    تبان صح في كونسول ويندوز العربي.
+const NODE_MAJOR = Number(String(process.versions.node || '0').split('.')[0]);
+if (NODE_MAJOR < 20) {
+  console.error('');
+  console.error('  ERROR: Node.js 20 or newer is required.');
+  console.error('  You have: v' + process.versions.node);
+  console.error('  Download the LTS version from https://nodejs.org and install it,');
+  console.error('  then run start.cmd again.');
+  console.error('');
+  process.exit(1);
+}
+
 const args = parseArgs(process.argv);
 const DATA_DIR = args['data-dir'] ? path.resolve(String(args['data-dir'])) : appDataDir();
 const PROFILE_DIR = args.profile ? path.resolve(String(args.profile)) : path.join(DATA_DIR, 'browser-profile');
@@ -90,7 +103,7 @@ async function main() {
   // تطبيق واحد بس شغّال: لو لقينا نسخة قديمة، بنفتح واجهتها ونخرج
   const running = await alreadyRunning();
   if (running && !args['new-instance']) {
-    log('التطبيق شغّال بالفعل — بفتح نافذته: ' + running);
+    log('Already running - opening its window: ' + running);
     openUiWindow(running, cfg);
     return;
   }
@@ -106,7 +119,7 @@ async function main() {
     },
     log,
     onNotify: (d) => {
-      log('🔔 ' + d.title);
+      log('NOTIFY: ' + d.title);
       notify(d.title, d.body);
     }
   });
@@ -116,7 +129,7 @@ async function main() {
     info = await app.listen();
   } catch (err) {
     if (err && err.code === 'EADDRINUSE') {
-      log('المنفذ مشغول — جرّب --port 0 أو اغلق النسخة التانية');
+      log('ERROR: port is in use - try --port 0 or close the other instance');
       process.exit(1);
     }
     throw err;
@@ -124,19 +137,22 @@ async function main() {
   fs.writeFileSync(URL_FILE, info.url, 'utf8');
 
   log('');
-  log('  ██  Rank Tracker Desktop');
-  log('  الواجهة: ' + info.url);
-  log('  البيانات: ' + DATA_DIR);
+  log('  ============================================');
+  log('   Rank Tracker Desktop');
+  log('   UI   : ' + info.url);
+  log('   Data : ' + DATA_DIR);
+  log('  ============================================');
   log('');
 
   if (!args['no-browser']) {
     try {
       await app.ensureSession();
       const how = openUiWindow(info.url, store.config);
-      log(how === 'app-window' ? '✓ نافذة التطبيق اتفتحت' : '✓ الواجهة اتفتحت في المتصفح');
+      log('  App window opened. Keep this window running.');
+      log(how === 'app-window' ? '  (single window mode)' : '  (opened in your default browser)');
     } catch (err) {
-      log('⚠️ المتصفح مش جاهز: ' + err.message);
-      log('   الواجهة شغالة — تقدر تضغط «تشغيل المتصفح» جوه التطبيق');
+      log('  WARNING: browser not ready: ' + err.message);
+      log('  The app UI is still running - press the browser button inside it.');
       openUiWindow(info.url, store.config);
     }
   }
@@ -145,7 +161,8 @@ async function main() {
   const shutdown = async (sig) => {
     if (shuttingDown) { return; }
     shuttingDown = true;
-    log('\n⏹ إغلاق (' + sig + ')…');
+    log('');
+    log('Shutting down (' + sig + ')...');
     try { fs.unlinkSync(URL_FILE); } catch (_) { /* تجاهل */ }
     const keep = store.config.keepBrowserOpen;
     try {
@@ -157,14 +174,14 @@ async function main() {
   process.on('SIGINT', () => shutdown('SIGINT'));
   process.on('SIGTERM', () => shutdown('SIGTERM'));
   process.on('uncaughtException', (err) => {
-    log('💥 خطأ غير متوقع: ' + (err && err.stack ? err.stack : err));
+    log('ERROR: unexpected: ' + (err && err.stack ? err.stack : err));
   });
   process.on('unhandledRejection', (err) => {
-    log('💥 وعد مرفوض: ' + (err && err.stack ? err.stack : err));
+    log('ERROR: unhandled rejection: ' + (err && err.stack ? err.stack : err));
   });
 }
 
 main().catch((err) => {
-  console.error('فشل التشغيل:', err && err.stack ? err.stack : err);
+  console.error('ERROR: failed to start:', err && err.stack ? err.stack : err);
   process.exit(1);
 });

@@ -1,40 +1,62 @@
 @echo off
-chcp 65001 >nul
-setlocal
+rem =====================================================================
+rem  Rank Tracker Desktop - launcher
+rem  NOTE: this file must stay 100% ASCII with CRLF line endings.
+rem  Windows console cannot parse UTF-8 / Arabic inside .cmd files, and
+rem  LF-only endings make cmd.exe split lines mid-way (garbage commands).
+rem =====================================================================
+setlocal EnableExtensions
 cd /d "%~dp0"
 
-rem ═══════════════════════════════════════════════════════════
-rem   Rank Tracker Desktop — تشغيل التطبيق
-rem ═══════════════════════════════════════════════════════════
+set "NODE=node"
 
-set "NODE_EXE=node"
 where node >nul 2>nul
-if errorlevel 1 (
-  if exist "%ProgramFiles%\nodejs\node.exe" set "NODE_EXE=%ProgramFiles%\nodejs\node.exe"
-)
-if "%NODE_EXE%"=="node" (
-  where node >nul 2>nul
-  if errorlevel 1 (
-    echo.
-    echo   [!] Node.js is not installed / Node.js غير مسطّب
-    echo.
-    echo   حمّله من: https://nodejs.org  ^(نسخة LTS^)
-    echo   ثم شغّل الملف ده تاني.
-    echo.
-    start "" https://nodejs.org/en/download
-    pause
-    exit /b 1
-  )
-)
+if not errorlevel 1 goto run
 
-echo.
-echo   جاري تشغيل Rank Tracker ... استنى ثانية
-echo.
-"%NODE_EXE%" "%~dp0app\main.js" %*
+if exist "%ProgramFiles%\nodejs\node.exe" set "NODE=%ProgramFiles%\nodejs\node.exe"
+if exist "%ProgramFiles%\nodejs\node.exe" goto run
 
-if errorlevel 1 (
-  echo.
-  echo   حصل خطأ أثناء التشغيل — راجع الرسالة فوق.
-  pause
-)
+if exist "%ProgramFiles(x86)%\nodejs\node.exe" set "NODE=%ProgramFiles(x86)%\nodejs\node.exe"
+if exist "%ProgramFiles(x86)%\nodejs\node.exe" goto run
+
+if exist "%LOCALAPPDATA%\Programs\nodejs\node.exe" set "NODE=%LOCALAPPDATA%\Programs\nodejs\node.exe"
+if exist "%LOCALAPPDATA%\Programs\nodejs\node.exe" goto run
+
+goto nonode
+
+:run
+echo.
+echo   Starting Rank Tracker ... please wait
+echo.
+"%NODE%" "%~dp0app\main.js" %*
+if errorlevel 1 goto failed
+goto end
+
+:nonode
+echo.
+echo   ------------------------------------------------------------
+echo    Node.js is NOT installed on this computer.
+echo   ------------------------------------------------------------
+echo.
+echo    1. A browser page will open at https://nodejs.org
+echo    2. Download the LTS version and install it
+echo       ( Next - Next - Install - Finish )
+echo    3. Then double click start.cmd again
+echo.
+echo   ------------------------------------------------------------
+echo.
+start "" https://nodejs.org/en/download
+pause
+goto end
+
+:failed
+echo.
+echo   ------------------------------------------------------------
+echo    Something went wrong.
+echo    Copy the messages above and send them to support.
+echo   ------------------------------------------------------------
+echo.
+pause
+
+:end
 endlocal

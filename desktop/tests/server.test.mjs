@@ -177,8 +177,10 @@ test('نقطة التشغيل main.js: السيرفر بيقوم ويخدم ال
   child.kill('SIGTERM');
   try {
     assert.equal(ok, true, 'السيرفر ما قامش. اللوج:\n' + out);
-    assert.match(out, /الواجهة:/);
+    // البانر بقى ASCII صافي عشان كونسول ويندوز يعرضه صح
+    assert.match(out, /UI   : http:\/\/127\.0\.0\.1:/);
     assert.match(out, /Rank Tracker Desktop/);
+    assert.match(out, /Data : /);
   } finally {
     try { child.kill('SIGKILL'); } catch (_) { /* تجاهل */ }
     fs.rmSync(dir, { recursive: true, force: true });
