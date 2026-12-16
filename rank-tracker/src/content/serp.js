@@ -1018,6 +1018,33 @@
       // 🧭 1.21.54: أي «عين» قرينا بيها — صفحة الـ100 (رفيق BeyondTen)
       // بترتّب مختلفة عن عينة الـ10 دي حقيقة جوجل معروفة؛ اللوج بقى بيكتب الفرق بدل الجدال
       serpView: ((wait.items || []).length > 15 || wait.fullPageFast) ? '100' : '10',
+      // 🔬 v1.21.57: «مسطرة الصفحة الخام» — أي رابط http في DOM الصفحة (مش من قرايتنا
+      // المهيكلة) بنجمع نطاقاته ونعدّ hits الدومين المطلوب. لو DOM فيه الدومين وقرايتنا
+      // ما لقتهوش → خلل قراية عندنا. ولو مش في الـDOM أصلاً → جوجل فعلاً ما رماش الدومين
+      // في البروفيل/الاستعلام ده. التشخيص بقى حقيقة مقروءة مش إحساس.
+      domAudit: (function () {
+        try {
+          const M = D.match; if (!M || !M.hostMatches) { return null; }
+          const dom = String((cfg && cfg.storeDomain) || '').trim();
+          const anchors = D.qsa('a[href]') || [];
+          const hosts = []; const seenH = new Set(); let hits = 0; let scanned = 0;
+          for (let i = 0; i < anchors.length && i < 700; i++) {
+            let href = '';
+            try { href = anchors[i].href || ''; } catch (_) { continue; }
+            if (!/^https?:\/\//i.test(href)) { continue; }
+            let h = '';
+            try { h = String(new URL(href).hostname || '').toLowerCase(); } catch (_) { continue; }
+            if (!h || h.indexOf('google.') !== -1 || h.indexOf('gstatic') !== -1
+              || h.indexOf('youtube.') !== -1 || h === 'translate.googleusercontent.com') { continue; }
+            scanned++;
+            if (dom && M.hostMatches(h, dom)) {
+              hits++;
+              if (!seenH.has(h)) { seenH.add(h); hosts.push(h); }
+            } else if (hosts.length < 40 && !seenH.has(h)) { seenH.add(h); hosts.push(h); }
+          }
+          return { hits: hits, hosts: hosts.slice(0, 24), scanned: scanned };
+        } catch (_) { return null; }
+      })(),
       // 🌍 v1.21.28 — بصمة منطقة التقديم من فوتر جوجل نفسه (نص صريح «المملكة العربية
       // السعودية» أو «Egypt»): الباكجراوند بيطابق مع المطلوب ويصرخ لو في اختلاف.
       regionText: (function () {

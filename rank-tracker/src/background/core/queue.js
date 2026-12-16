@@ -270,6 +270,9 @@ export class QueueEngine {
     // 0) مسح بيانات التصفح (كل الوقت) — نتائج غير شخصية مثل السيناريو اليدوي
     // 🌐 1.21.40: الشفافية أولًا — اللوج يقول المصدر الفعلي قبل أول كلمة
     await logger.info('queue', '🖐 نمط التنقل: عنوان مباشر (typed) — كل كلمة زيارة مستقلة بلا إرث من اللي قبلها، زي كتابة أي حد في الشريط');
+    // 🎯 v1.21.57: الأداة بتطبع «بدقة» اللي بتدور عليه — أي اختلاف بين دومين الإعداد
+    // ودومين SERP الحقيقي (tamhed-co.com مقابل tamhed.com مثلًا) يبقى باين من أول سطر.
+    await logger.info('queue', '🎯 الهدف: ' + ((cfg.storeDomain || '').trim() ? ('دومين ' + String(cfg.storeDomain).trim() + (((cfg.storeDomainPath || '').trim()) ? ('/ المسار /' + String(cfg.storeDomainPath).trim()) : '')) : ('اسم ' + ((cfg.storeName || cfg.storeNameEn || '—') + ''))) + ' | المطابقة: ' + (cfg.matchMode || 'both'));
     await logger.info('queue', '🌐 مصدر الترتيب: ' + (cfg.googleHost || 'www.google.com') + (cfg.googleHost ? '' : ' (الافتراضي — قابل للتغيير من الإعدادات لو بحثك اليدوي على مصدر تاني)'));
     if (cfg.clearBeforeRun) {
       try {
@@ -1826,7 +1829,8 @@ export class QueueEngine {
       adsCount: serp.adsCount || 0,
       noResults: !!serp.noResults,
       regionGl: null, regionMismatch: false,
-      topHosts: (serp.items || []).slice(0, 6).map((i) => i.host),
+      topHosts: (serp.items || []).slice(0, 12).map((i) => i.host),
+      domAudit: serp.domAudit || null, // 🔬 1.21.57: مسطرة الـDOM وقت «غير موجودة»
       via: via,
       serpUrl: serp.serpUrl || '',
       expectedNum: serp.expectedNum || 0, // 📊 v1.21.7: للتغطية في التقرير
@@ -1931,7 +1935,13 @@ export class QueueEngine {
       await logger.info('queue', `👁 "${kw.keyword}" → عضويًا مش موجودة ضمن ${match.scanned}، بس الصفحة مضايفاك في ${serp.presence.kind === 'ad' ? 'خانة إعلان' : serp.presence.kind === 'shopping' ? 'بلوك تسوّق/منتجات' : 'بلوك خارج العضوي'} (${serp.presence.url}) — اتسجل للمعلومية، ومش بيتحسب رنك${footShort ? ' (فوتر جوجل: ' + footShort + ')' : ''}`);
     } else {
       await logger.warn('queue', `⚠️ "${kw.keyword}" → غير موجود ضمن ${match.scanned} نتيجة ولا في AI Overview`);
-      await logger.info('queue', `🔎 تشخيص — أول النطاقات المقروءة: ${row.topHosts.join(' | ') || '(لا شيء)'} | إعدادك: ${cfg.storeDomain || '-'} / ${cfg.storeName || '-'} / ${cfg.storeNameEn || '-'}${serp.parseStats ? ' | 🧪 لقطة الصفحة: بلوكات ' + serp.parseStats.yu + '، عناوين h3 ' + serp.parseStats.h3s + '، والقراية ' + (serp.total || 0) + '/100' : ''} | فوتر جوجل: ${footShort || 'مقروء بدون فوتر'}${top15 ? ' | أول 15: ' + top15 : ''}`);
+      await logger.info('queue', `🔎 تشخيص — أول النطاقات المقروءة: ${row.topHosts.join(' | ') || '(لا شيء)'} | إعدادك: ${cfg.storeDomain || '-'} / ${cfg.storeName || '-'} / ${cfg.storeNameEn || '-'}${serp.parseStats ? ' | 🧪 لقطة الصفحة: بلوكات ' + serp.parseStats.yu + '، عناوين h3 ' + serp.parseStats.h3s + '، والقراية ' + (serp.total || 0) + '/100' : ''} | فوتر جوجل: ${footShort || 'مقروء بدون فوتر'}${top15 ? ' | أول 15: ' + top15 : ''}${(function () {
+        const da = row.domAudit;
+        if (!da) { return ''; }
+        return da.hits > 0
+          ? ' | 🔬 مسطرة الـDOM: الدومين موجود ' + da.hits + ' مرة في روابط الصفحة الخام (' + da.hosts.slice(0, 4).join(', ') + ') — أي قرايتنا المهيكلة فاتته، ده خلل عندنا مش في جوجل'
+          : ' | 🔬 مسطرة الـDOM: ' + da.scanned + ' رابط في الصفحة، ولا واحد منهم على ' + (cfg.storeDomain || 'دومينك') + ' — جوجل ما رماش الدومين في البروفيل/الاستعلام ده';
+      })()}`);
     }
     this.broadcast();
     void updated;

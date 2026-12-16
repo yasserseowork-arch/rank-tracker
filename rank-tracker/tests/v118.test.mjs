@@ -474,10 +474,10 @@ test('v119: السيرة الطويلة — حارس no-target وبلاغ الح
 
 test('v119: النسخة الحالية في المواضع الثلاثة والـ CHANGELOG مفتوح بيها', () => {
   const man = JSON.parse(read('manifest.json'));
-  assert.equal(man.version, '1.21.56');
-  assert.match(read('src/lib/constants.js'), /VERSION = '1\.21\.56'/);
-  assert.match(read('src/background/core/bridge.js'), /VERSION:\s*'1\.21\.56'/);
-  assert.match(read('CHANGELOG.md'), /^## \[1\.21\.56\]/m);
+  assert.equal(man.version, '1.21.57');
+  assert.match(read('src/lib/constants.js'), /VERSION = '1\.21\.57'/);
+  assert.match(read('src/background/core/bridge.js'), /VERSION:\s*'1\.21\.57'/);
+  assert.match(read('CHANGELOG.md'), /^## \[1\.21\.57\]/m);
 });
 
 /* ---------------- v1.19.1 — المراكز الغويط (#30+) ما تضيعش ---------------- */
@@ -2258,4 +2258,25 @@ test('v12156: إفلات ملف CSV على صندوق الكلمات = استي�
   assert.match(panel, /ev\.preventDefault\(\);\n      kwBox\.classList\.remove\('drop-hot'\)/, 'المتصفح هيفتح الملف على تاب بدل الاستيراد');
   const css = read('src/sidepanel/side-panel.css');
   assert.ok(/\.drop-hot/.test(css), 'مفيش أي إيحاش بصري لمكان الإفلات');
+});
+
+/* ---------------- v1.21.57: مسطرة الـDOM — «مش موجودة» بقى حقيقة مقروءة ---------------- */
+
+test('v12157: 🎯 بروتوكول الأمانة — الأداة تعلن هدفها ونمطها في أول الرن', () => {
+  const q = read('src/background/core/queue.js');
+  assert.match(q, /🎯 الهدف: /, 'الإعلان عن الهدف اتشال');
+  assert.match(q, /🖐 نمط التنقل: عنوان مباشر \(typed\)/, 'إعلان التنقل (typed) اتلمس');
+  assert.match(q, /topHosts: \(serp\.items \|\| \[\]\)\.slice\(0, 12\)/, 'جرد النطاقات رجع لـ6 بس');
+});
+
+test('v12157: 🔬 مسطرة الـDOM المستقلة عن قرايتنا المهيكلة', () => {
+  assert.match(serp, /domAudit: \(function \(\) \{/, 'المسطرة اتفكّت من الـpayload');
+  assert.match(serp, /D\.qsa\('a\[href\]'\)/, 'المسطرة ما بتقرأش الـDOM الخام');
+  assert.match(serp, /M\.hostMatches\(h, dom\)/, 'العدّ ما بيستخدمش نفس مطابقة الأداة');
+  assert.match(serp, /i < 700/, 'مفيش سقف للفحص — صفحة تقيلة ممكن تقفل القراية');
+  assert.match(serp, /h\.indexOf\('google\.'\) !== -1/, 'نطاقات جوجل نفسها هتتعد كـhits');
+  const q = read('src/background/core/queue.js');
+  assert.ok(q.includes('domAudit: serp.domAudit || null'), 'الصف ما بينقلش المسطرة للنتيجة');
+  assert.ok(q.includes('ده خلل عندنا مش في جوجل'), 'رسالة «خلل عندنا» اتشالت — المستخدم هيتلمس');
+  assert.ok(q.includes('جوجل ما رماش الدومين في البروفيل'), 'فرع «مش في الصفحة» اتبتر');
 });
