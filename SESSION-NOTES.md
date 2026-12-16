@@ -1,5 +1,21 @@
 # Session notes (continuation memory)
 
+## DESKTOP v1.0 — «تطبيق ديسكتوب: دقة مليون في المية + سريع + مش تقيل» (2026-12-16)
+- طلبه: تطبيق ديسكتوب على الكمبيوتر بيعمل شغلانة التراكينج الأسبوعية، **أكيوريت 100% وسريع ومش تقيل**. القرار المعماري: **مش Electron ومش متصفح مدمج** — تطبيق Node صافي (صفر اعتماديات runtime) + **قيادة Chrome/Edge الحقيقي على جهازه عبر CDP** (WebSocket المدمج في Node 22، عميل بروتوكول مكتوب من الصفر). السبب في الدقة: نفس المتصفح/البروفايل/الكوكيز/IP/المنطقة = نفس اللي بيشوفه بعينه؛ و«متصفح مدمج» = بروفايل بارد ونتايج مختلفة (ده كان جوهر أزمة .54-.57).
+- جديد في `desktop/` (منفصل تمامًا عن الإضافة، مفيش أي تعديل على كود الإضافة):
+  - `app/engine/page-reader.js` — **عين الأداة** بتتنفّذ جوه الصفحة: دالة self-contained بتتحقن كـ`Runtime.evaluate` واحد. قواعد الاستخراج منقولة من `src/content/serp.js` (h3 + cite المعروض، استبعاد الإعلانات/PAA/بلوكات الميزات، dedupe url+عنوان، فك `/goto|/url?q=`، قراءة شارة Serp Counter، `domAudit`، فوتر المنطقة) + كشف 6 أنواع صفحات (serp/captcha/wall/consent/error/no-results).
+  - `reader.js` — التثبيت الذكي (عدّاد كل 200ms + تمرير، ثبات 3 قراءات) بدل النوم الأعمى؛ **خروج مبكر مؤكد** (3 قراءات بنفس الموضع)؛ تقليب بـ`#pnnext` (وfallback `start=`)؛ **تحقق مزدوج** (قارئ مهيكل + قارئ خام) في نفس فضاء الإزاحة.
+  - `cdp.js`/`browser.js`/`page.js` — تشغيل/التقاط Chrome أو Edge (DevToolsActivePort، بروفايل دائم مخصص، `--disable-features=CalculateNativeWinOcclusion` عشان النافذة اللي ورا تفضل تحمّل)، تنقّل `transitionType:'typed'`، تاب جديد لكل مهمة مع `newWindow` عشان نافذة الواجهة تفضل نضيفة.
+  - `queue.js` — طابور + إيقاع بشري + **كابتشا: وقفة استشارية (بانر + toast + صفارة) والمراقبة كل 1.5ث وكمّل على نفس الكلمة**؛ إعادة على صفحات الخطأ؛ `keepBrowserOpen`.
+  - `curl.js` — عقيدة A/B (مفيش num/pws/ie، وgl/hl بس لو مثبتين). `cmatch.js` — **نسخة منسوخة حرفيًا** من `src/background/core/match.js` + اختبار تقابل (parity) بيمنع أي انحراف.
+  - `server.js`/`main.js` — سيرفر محلي 127.0.0.1 + API + SSE + نافذة `--app=` + نسخة واحدة بس + إشعار Windows toast عند التحقق.
+  - `ui/` — RTL عربي، خط Cairo محلي (منسوخ من الإضافة)، بلا CDN وبلا eval؛ جدول نتايج ملوّن + شارات تحقق + تاريخ لكل كلمة + CSV (BOM) وTSV للشيت.
+- **58 اختبار أخضر** (`cd desktop && npm test`): قارئ (17)، مطابقة parity، روابط parity، محرك (11)، سيرفر/API (7)، سلامة الواجهة (5)، و**e2e بـChrome وهمي بيتكلم CDP حقيقي** (7) = تنقّل→قراءة→ترتيب→تقليب→كابتشا→تسجيل.
+- 🐛 لغمين اتكشفوا بالاختبارات وأتصلحوا: (1) `setKeywords` مكانش بياخد نصوص صافية من الواجهة → الكلمات كانت هتتشال كلها؛ (2) **الإزاحة عبر الصفحات** كانت `merged.length - items.length` (بتغلط لو صفحة 2 فيها تكرار من صفحة 1) → بقى الترتيب بيتقري من القائمة المدمجة نفسها + اختبار انحدار (#11 مش #12). كمان: زر المتابعة كان معطّل وقت الإيقاف، والـ`bringToFront` كان بيسرق الفوكس كل كلمة (بقى على الكابتشا بس).
+- تشغيل عند المستخدم: Node LTS مرة واحدة + دبل كليك `start.cmd` (أو اختصار سطح مكتب من `create-shortcut.ps1` + `ui/icon.ico`). البيانات في `%LOCALAPPDATA%\RankTracker`.
+- **متبقي عليه**: تركيب على جهازه وتشغيل 2-3 كلمات حقيقية؛ لو الرقم مختلف عن إيده نجمع 🔎 (رابط البحث المقروء) + عمود التحقق — نفس بروتوكول التشخيص بتاع .54/.57. ومحتاج قراره: هل نضيف لاحقًا «وضع التوربو» (تابين متوازيين) — مرفوض حاليًا حفاظًا على النطاق.
+- عقائد قائمة في التطبيق: مفيش كلمة بتتساب، مفيش تحايل على كابتشا، مفيش تسريع على حساب النطاق، وكل رقم معاه إثبات (قراءتين + تدقيق DOM).
+
 ## v1.21.48 SHIPPED — fork audit + UI polish (2026-11-18)
 - Commit 7fb8465 pushed (on 7bee943 .47). Zip outer 6715272 B md5 83ac84d0011bda212438289153c83c42, in-zip audit 16/16. ALSO uploaded to user's Drive folder 1GjvoaV060Am74dHIBVLlJ0Ty51pgzrJC (file id 1fN-Wn7kKGoZuE_PZeTC_0KTkdM4xUHQo) — google_drive connector now ON (also docs, notion).
 - His other-AI fork = v1.23.13 unpacked in that Drive folder (NOT pushed to our git). Verdict shipped: PORTED dedupe url+title (serp.js both scanners + selfFetchMore), storeDomainPath platform guard (state sanitize + match.js domain+path), embedded.js coords unified with his GsLoc panel (25.6242618/42.3528328, radius 1000000 kept). REJECTED: num=100&pws=0 in URL (eternal ban), gl/hl re-pin (violates .47 A/B doctrine), wipe softening (1.21.38 stands).

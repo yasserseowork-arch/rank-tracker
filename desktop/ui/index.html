@@ -1,0 +1,212 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Rank Tracker — متعقّب الترتيب</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>📊</text></svg>">
+<link rel="stylesheet" href="/app.css">
+</head>
+<body>
+
+<header class="topbar">
+  <div class="brand">
+    <div class="logo">RT</div>
+    <div class="brand-txt">
+      <h1>متعقّب الترتيب</h1>
+      <span>قراءة جوجل بعينك — دقة أولًا</span>
+    </div>
+  </div>
+
+  <div class="topbar-mid">
+    <span class="chip" id="browserChip" title="حالة المتصفح">المتصفح: —</span>
+    <span class="chip" id="targetChip" title="الهدف والمطابقة">الهدف: —</span>
+  </div>
+
+  <div class="topbar-actions">
+    <button class="btn ghost" id="btnBrowser" title="فتح/إغلاق متصفح التتبع">المتصفح</button>
+    <button class="btn primary" id="btnStart">▶ بدء الفحص</button>
+    <button class="btn" id="btnPause" disabled>⏸ إيقاف مؤقت</button>
+    <button class="btn danger" id="btnStop" disabled>⏹ إيقاف</button>
+  </div>
+</header>
+
+<main class="layout">
+
+  <!-- ============ العمود الجانبي: الإعدادات ============ -->
+  <aside class="col-side">
+
+    <section class="card">
+      <h2>الموقع المستهدف</h2>
+      <label class="fld">
+        <span>الدومين</span>
+        <input id="domainInput" type="text" placeholder="mystore.com.sa" spellcheck="false" dir="ltr">
+      </label>
+      <label class="fld">
+        <span>مسار داخل الدومين <em>(اختياري — لمتاجر المنصات)</em></span>
+        <input id="domainPathInput" type="text" placeholder="store-name" spellcheck="false" dir="ltr">
+      </label>
+      <div class="fld-row">
+        <label class="fld">
+          <span>الاسم بالعربي</span>
+          <input id="nameInput" type="text" placeholder="متجري">
+        </label>
+        <label class="fld">
+          <span>الاسم بالإنجليزي</span>
+          <input id="nameEnInput" type="text" placeholder="My Store" dir="ltr">
+        </label>
+      </div>
+      <label class="fld">
+        <span>نمط المطابقة</span>
+        <select id="modeSelect">
+          <option value="domain">الدومين بالظبط (الأدق)</option>
+          <option value="both">الدومين أو الاسم</option>
+          <option value="name">الاسم بس</option>
+        </select>
+      </label>
+    </section>
+
+    <section class="card">
+      <h2>إعدادات الفحص</h2>
+      <div class="fld-row">
+        <label class="fld">
+          <span>العمق</span>
+          <select id="depthSelect">
+            <option value="10">أول 10 (أسرع)</option>
+            <option value="20">أول 20</option>
+            <option value="30">أول 30</option>
+            <option value="50">أول 50</option>
+            <option value="100">أول 100 (كامل)</option>
+          </select>
+        </label>
+        <label class="fld">
+          <span>مهلة بين الكلمات (ث)</span>
+          <input id="delayInput" type="number" min="1" max="30" step="0.5" dir="ltr">
+        </label>
+      </div>
+      <label class="switch">
+        <input type="checkbox" id="earlyExit">
+        <i></i><span>خروج مبكر آمن: ظهر؟ خلّص الكلمة فورًا <em>(أسرع بكتير)</em></span>
+      </label>
+      <label class="switch">
+        <input type="checkbox" id="verify">
+        <i></i><span>تحقق مزدوج: قراءتين بعين مختلفة لكل كلمة</span>
+      </label>
+      <div class="fld-row">
+        <label class="fld">
+          <span>gl <em>(فاضي = تلقائي)</em></span>
+          <input id="glInput" type="text" placeholder="sa" dir="ltr" maxlength="4">
+        </label>
+        <label class="fld">
+          <span>hl <em>(فاضي = تلقائي)</em></span>
+          <input id="hlInput" type="text" placeholder="ar" dir="ltr" maxlength="4">
+        </label>
+      </div>
+      <p class="hint">سيبه فاضي = الأداة بتعمل نفس اللي بتعمله بيدك في شريط العنوان بالظبط،
+        والمنطقة واللغة بيجوا من متصفحك وكوكيزك.</p>
+    </section>
+
+    <section class="card grow">
+      <h2>الكلمات المفتاحية <span class="muted" id="kwCount">0</span></h2>
+      <textarea id="kwText" spellcheck="false" placeholder="كلمة في كل سطر…&#10;عبايات نسائية&#10;فستان سواريه&#10;&#10;(أو الصق عمود كامل من الشيت — سطر = كلمة)"></textarea>
+      <div class="btn-row">
+        <button class="btn" id="btnSaveKw">حفظ الكلمات</button>
+        <button class="btn ghost" id="btnPasteSheets" title="لصق من الحافظة">📋 لصق</button>
+        <button class="btn ghost" id="btnClearKw">مسح</button>
+      </div>
+      <div class="oneshot">
+        <input id="oneShotInput" type="text" placeholder="افحص كلمة واحدة دلوقتي…">
+        <button class="btn" id="btnOneShot">افحص</button>
+      </div>
+    </section>
+
+  </aside>
+
+  <!-- ============ العمود الرئيسي ============ -->
+  <section class="col-main">
+
+    <div class="card status-card">
+      <div class="status-head">
+        <div class="status-left">
+          <span class="dot" id="statusDot"></span>
+          <strong id="statusText">جاهز</strong>
+          <span class="phase" id="phaseText"></span>
+        </div>
+        <div class="status-right">
+          <span id="elapsed">0.0 ث</span>
+          <span class="muted">|</span>
+          <span id="progText">0 / 0</span>
+        </div>
+      </div>
+      <div class="cur-kw" id="curKw">—</div>
+      <div class="prog"><i id="progFill"></i></div>
+      <div class="captcha-banner" id="captchaBanner" hidden>
+        <span>⛔ جوجل طلب تحقق — حُلّه في نافذة المتصفح (Buster أو يدوي) والمحرك هيكمّل لوحده</span>
+        <button class="btn small" id="btnSolved">حلّيتها — كمّل</button>
+      </div>
+    </div>
+
+    <div class="stats" id="stats">
+      <div class="stat"><b id="stFound">0</b><span>ظهر</span></div>
+      <div class="stat"><b id="stMissing">0</b><span>غير موجود</span></div>
+      <div class="stat"><b id="stTop10">0</b><span>أول 10</span></div>
+      <div class="stat"><b id="stBest">—</b><span>أفضل ترتيب</span></div>
+      <div class="stat"><b id="stAvg">—</b><span>متوسط الترتيب</span></div>
+      <div class="stat actions">
+        <button class="btn ghost" id="btnCsv" title="تنزيل CSV">⬇ CSV</button>
+        <button class="btn ghost" id="btnTsv" title="نسخ عمودين للشيت">⧉ نسخ للشيت</button>
+      </div>
+    </div>
+
+    <div class="card table-card grow">
+      <div class="table-head">
+        <h2>النتائج</h2>
+        <span class="muted" id="tableMeta"></span>
+      </div>
+      <div class="table-wrap">
+        <table id="resultsTable">
+          <thead>
+            <tr>
+              <th class="w-idx">#</th>
+              <th>الكلمة المفتاحية</th>
+              <th class="w-rank">الترتيب</th>
+              <th>النتيجة الظاهرة</th>
+              <th class="w-num">فُحص</th>
+              <th class="w-conf">التحقق</th>
+              <th class="w-tools"></th>
+            </tr>
+          </thead>
+          <tbody id="resultsBody">
+            <tr class="empty"><td colspan="7">لسه مفيش نتايج — الصق كلماتك واضغط «بدء الفحص»</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="card log-card">
+      <div class="table-head">
+        <h2>السجل الحي</h2>
+        <button class="btn ghost small" id="btnClearLog">تنظيف</button>
+      </div>
+      <div class="log" id="logList"></div>
+    </div>
+
+  </section>
+</main>
+
+<div class="toast-wrap" id="toastWrap"></div>
+
+<div class="modal" id="histModal" hidden>
+  <div class="modal-box">
+    <div class="modal-head">
+      <h3 id="histTitle">تاريخ الكلمة</h3>
+      <button class="btn ghost small" id="btnCloseHist">✕</button>
+    </div>
+    <canvas id="histCanvas" width="640" height="260"></canvas>
+    <div class="muted" id="histMeta"></div>
+  </div>
+</div>
+
+<script src="/app.js"></script>
+</body>
+</html>
