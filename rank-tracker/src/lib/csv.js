@@ -40,6 +40,16 @@
    */
   function parse(text, opts) {
     const options = opts || {};
+    // v1.21.56: PapaParse (MIT) مدمج محليًا — اقتباسات معقّدة، فواصل مضمّنة،
+    // أسطر جديدة داخل الحقل، CRLF مختلط. أي تعثر يرجّع لمحللنا اليدوي: نفس النتيجة، صفر كسر.
+    if (!options.delimiter && typeof globalThis.Papa !== 'undefined' && globalThis.Papa && globalThis.Papa.parse) {
+      try {
+        const res = globalThis.Papa.parse(stripBom(String(text == null ? '' : text)), { skipEmptyLines: 'greedy' });
+        if (!res || res.aborted) { throw new Error('papa-abort'); }
+        const prows = (res.data || []).filter((r) => Array.isArray(r) && r.some((c) => String(c == null ? '' : c).trim().length));
+        return { rows: prows, delimiter: String(res.meta && res.meta.delimiter || ',') };
+      } catch (_) { /* fallback للمحلل اليدوي تحت */ }
+    }
     const src = stripBom(text).replace(/\r\n/g, '\n').replace(/\r/g, '\n');
     const delimiter = options.delimiter || detectDelimiter(src);
     const rows = [];

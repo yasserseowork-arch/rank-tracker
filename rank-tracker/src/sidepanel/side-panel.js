@@ -191,7 +191,16 @@ function renderKeywords() {
     const tr = document.createElement('tr');
 
     const tdKw = document.createElement('td');
-    tdKw.textContent = kw.keyword;
+    tr.dataset.kwId = kw.id; // v1.21.56: السحب-فلت بيعيد ترتيب الطابور من هنا
+    // ⣿ مقبض السحب (Sortable 1.15.2, MIT — مدمج محليًا): ترتيبك في الجدول = دورك في الفحص
+    const grip = document.createElement('span');
+    grip.className = 'kw-grip';
+    grip.textContent = '\u28BF';
+    grip.title = 'اسحب الصف لتغيير دور الفحص';
+    tdKw.appendChild(grip);
+    const kwTxt = document.createElement('span');
+    kwTxt.textContent = kw.keyword;
+    tdKw.appendChild(kwTxt);
     if (kw.note) {
       const small = document.createElement('div');
       small.className = 'muted small';
@@ -229,6 +238,19 @@ function renderKeywords() {
     });
     tdStatus.appendChild(recheck);
 
+    // ✋ v1.21.56 (مطلب المنافسين): «أجلها لآخر الجولة» — نفس وعدنا: ولا كلمة بتتساب،
+    // دي بتترّمى لآخر الطابور بس (مبادلة مواقع حقيقية، من غير حذف ولا فقدان نتيجة).
+    const skip = document.createElement('button');
+    skip.type = 'button';
+    skip.className = 'icon-btn kw-skip';
+    skip.textContent = '\u270B';
+    skip.title = t('btnSkip');
+    skip.addEventListener('click', async () => {
+      await deferKeywordToTail(kw.id);
+      await refresh();
+    });
+    tdStatus.appendChild(skip);
+
     const tdPos = document.createElement('td');
     const pos = document.createElement('span');
     const kwAi = kw.lastPosition == null && kw.lastAiPosition != null;
@@ -256,6 +278,17 @@ function renderKeywords() {
     tr.append(tdKw, tdStatus, tdPos, tdDel);
     body.appendChild(tr);
   }
+}
+
+/* ✋ تأجيل كلمة لآخر الجولة: بنطرد نفس الكائنات بترتيب جديد — الطابور الشغال
+   ما بيتقطعش، والعدادات بتفضل مضبوطة (زي ↻ إعادة الفحص بالظبط، بس للاتجاه التاني). */
+async function deferKeywordToTail(id) {
+  const list = (snapshot.keywords || []).slice();
+  const i = list.findIndex((k) => k && k.id === id);
+  if (i === -1 || i === list.length - 1) { return; }
+  const moved = list.splice(i, 1)[0];
+  list.push(moved);
+  await send(C.MSG.KEYWORDS_REORDER, { ids: list.map((k) => k.id) });
 }
 
 function renderResults() {
@@ -564,6 +597,25 @@ async function exportCsv() {
   setTimeout(() => URL.revokeObjectURL(a.href), 4000);
 }
 
+/* نسخ عمود واحد بس (الترتيب أو الروابط) — لسه الصف بتتلصق في عمود واحد في الشيت
+   من غير ما تتبلط مثل اللي بيحصل مع النسخ كامل. نفس سياسة copyTsv: المتفحص فقط. */
+async function copyColumn(kind) {
+  const entries = [];
+  for (const e of exportEntriesInUserOrder()) { if (e && e.result) { entries.push(e); } }
+  if (!entries.length) { alert(t('copyColEmpty')); return; }
+  const cells = entries.map((e) => {
+    if (kind === 'url') { return String(e.result.urlDisplay || e.result.url || ''); }
+    return posCellForExport(e.result);
+  });
+  const text = cells.join('\n');
+  try {
+    await navigator.clipboard.writeText(text);
+    alert(t('copyColDone').replace('{n}', String(cells.length)));
+  } catch (_) {
+    alert(t('copyFail'));
+  }
+}
+
 async function copyTsv() {
   // v1.21.12 (طلب المستخدم): النسخ للشيت بياخد الكلمات اللي اتفحصت فعلًا بس —
   // لسه الرن في الكلمة الـ20 من 40؟ دول العشرين يروحوا، مش 40 سطر منهم 20 «—» فارغة.
@@ -709,6 +761,18 @@ async function main() {
     if (file) { importCsvFile(file); }
     ev.target.value = '';
   });
+  // 📥 v1.21.56: اسحب ملف CSV/TXT وأفلته على صندوق الكلمات — يستورد فورًا (مثل المنافسين)
+  const kwBox = $('kwInput');
+  if (kwBox) {
+    kwBox.addEventListener('dragover', (ev) => { ev.preventDefault(); kwBox.classList.add('drop-hot'); });
+    kwBox.addEventListener('dragleave', () => { kwBox.classList.remove('drop-hot'); });
+    kwBox.addEventListener('drop', (ev) => {
+      ev.preventDefault();
+      kwBox.classList.remove('drop-hot');
+      const f = ev.dataTransfer && ev.dataTransfer.files && ev.dataTransfer.files[0];
+      if (f) { importCsvFile(f); }
+    });
+  }
   $('btnClearKw').addEventListener('click', async () => {
     if (confirm(t('confirmClearKw'))) { await send(C.MSG.KEYWORDS_CLEAR); await refresh(); }
   });
@@ -717,6 +781,23 @@ async function main() {
   $('btnMakeXlsx').addEventListener('click', makeXlsx);
   $('btnExportCsv').addEventListener('click', exportCsv);
   $('btnCopyTsv').addEventListener('click', copyTsv);
+  $('btnCopyPos').addEventListener('click', () => copyColumn('pos'));
+  $('btnCopyUrls').addEventListener('click', () => copyColumn('url'));
+  // ⣿ Sortable: السحب-فلت يعيد ترتيب قائمة الفحص (محفوظ في نفس مصدر الحقيقة)
+  try {
+    if (typeof globalThis.Sortable !== 'undefined' && globalThis.Sortable) {
+      globalThis.Sortable.mount($('kwBody'), {
+        animation: 140,
+        window: false,
+        onEnd: async () => {
+          const ids = Array.prototype.slice.call($('kwBody').querySelectorAll('tr[data-kw-id]'))
+            .map((tr) => tr.dataset.kwId);
+          const r = await send(C.MSG.KEYWORDS_REORDER, { ids: ids });
+          if (!r || r.ok === false) { await refresh(); } // الواجهة ترجع لترتيب المخزن الحقيقي
+        }
+      });
+    }
+  } catch (_) { /* السحب ميزة إضافية — غيابها ما يوقفش اللوحة */ }
   $('btnClearRes').addEventListener('click', async () => {
     if (confirm(t('confirmClearRes'))) { await send(C.MSG.RESULTS_CLEAR); await refresh(); }
   });

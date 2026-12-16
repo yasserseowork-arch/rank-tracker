@@ -474,10 +474,10 @@ test('v119: السيرة الطويلة — حارس no-target وبلاغ الح
 
 test('v119: النسخة الحالية في المواضع الثلاثة والـ CHANGELOG مفتوح بيها', () => {
   const man = JSON.parse(read('manifest.json'));
-  assert.equal(man.version, '1.21.55');
-  assert.match(read('src/lib/constants.js'), /VERSION = '1\.21\.55'/);
-  assert.match(read('src/background/core/bridge.js'), /VERSION:\s*'1\.21\.55'/);
-  assert.match(read('CHANGELOG.md'), /^## \[1\.21\.55\]/m);
+  assert.equal(man.version, '1.21.56');
+  assert.match(read('src/lib/constants.js'), /VERSION = '1\.21\.56'/);
+  assert.match(read('src/background/core/bridge.js'), /VERSION:\s*'1\.21\.56'/);
+  assert.match(read('CHANGELOG.md'), /^## \[1\.21\.56\]/m);
 });
 
 /* ---------------- v1.19.1 — المراكز الغويط (#30+) ما تضيعش ---------------- */
@@ -2172,4 +2172,90 @@ test('v12155: «زي ما أي حد بيكتب في الشريط» — typed tra
   const serp = read('src/content/serp.js');
   assert.ok(serp.includes('canonicalFetchBase()'), 'أساس الدفعات النضيف اتفك');
   assert.ok(q.includes('Date.now() - beat > 180000'), 'الرقابة الذاتية اتفكت');
+});
+
+/* ---------------- v1.21.56: مكتبات مدمجة + سحب-فلت + نسخ أعمدة ---------------- */
+
+test('v12156: مكتبات GitHub مدمجة محليًا (MIT) — بدون CDN ولا نت', () => {
+  const html = read('src/sidepanel/side-panel.html');
+  assert.ok(html.includes('<script src="../lib/vendor/papa.min.js"></script>'), 'PapaParse مش متشرّبن');
+  assert.ok(html.includes('<script src="../lib/vendor/sortable.min.js"></script>'), 'Sortable مش متشرّبن');
+  assert.ok(html.indexOf('papa.min.js') < html.indexOf('src="side-panel.js"'), 'المكتبات بتحمّل بعد الكود');
+  const papa = readFileSync(join(root, 'src/lib/vendor/papa.min.js'), 'utf8');
+  const sort = readFileSync(join(root, 'src/lib/vendor/sortable.min.js'), 'utf8');
+  assert.ok(papa.length > 15000 && /MIT/.test(papa), 'رخصة PapaParse مش متوثقة في الملف');
+  assert.ok(sort.length > 30000 && /MIT/.test(sort), 'رخصة Sortable مش متوثقة في الملف');
+  assert.ok(/github\.com\/mholt\/PapaParse/.test(papa), 'مصدر PapaParse مش متوثق');
+  assert.ok(existsSync(join(root, 'src/lib/vendor/PAPAPARSE-LICENSE.txt')), 'ملف رخصة PapaParse ناقص');
+  assert.ok(existsSync(join(root, 'src/lib/vendor/SORTABLE-LICENSE.txt')), 'ملف رخصة Sortable ناقص');
+  // لا أي مرجع خارجي في اللوحة
+  assert.ok(!/https?:\/\/(cdn|unpkg|jsdelivr)\./.test(html), 'مرجع CDN خارجي تسلل للوحة');
+});
+
+test('v12156: PapaParse طريق سريع بمخرج متطابق + fallback صامت للمحلل اليدوي', () => {
+  const csv = read('src/lib/csv.js');
+  const at = csv.indexOf('function parse(text, opts)');
+  assert.ok(at > -1, 'دالة parse اتلمست');
+  const head = csv.slice(at, at + 1400);
+  assert.ok(head.includes("globalThis.Papa !== 'undefined'"), 'حارس الوجود اتشال — اللوحة ممكن تفجر');
+  assert.ok(head.includes('skipEmptyLines: \'greedy\''), 'سياسة السطور الفاضلة اتغيرت');
+  assert.ok(head.includes('catch (_) {'), 'مفيش fallback — أي تعثر يكسر الاستيراد');
+  assert.ok(/return \{ rows: prows, delimiter: String\(res\.meta/.test(head), 'شكل المخرج اختلف عن المحلل اليدوي');
+});
+
+test('v12156: السحب-فلت في جدول الكلمات = إعادة ترتيب محفوظة بنفس الكائنات', () => {
+  assert.match(panel, /tr\.dataset\.kwId = kw\.id/, 'الصفوف ما بتحملش معرفها');
+  assert.match(panel, /globalThis\.Sortable\.mount\(\$\('kwBody'\)/, 'Sortable مش مركّب على الجدول');
+  assert.match(panel, /C\.MSG\.KEYWORDS_REORDER, \{ ids: ids \}/, 'الأمر ما بيتبعتش');
+  assert.match(panel, /if \(!r \|\| r\.ok === false\) \{ await refresh\(\); \}/, 'الفشل ما بيرجّعش الحقيقة للمخزن');
+  const bridge = read('src/background/core/bridge.js');
+  assert.ok(bridge.includes("KEYWORDS_REORDER: 'srt/keywords/reorder'"), 'رسالة إعادة الترتيب مش في العقد');
+  const router = read('src/background/core/router.js');
+  assert.ok(router.includes('C.MSG.KEYWORDS_REORDER,') || /KEYWORDS_REORDER,/.test(router), 'الأمر مش في list الإذن');
+  const rh = router.slice(router.indexOf('case C.MSG.KEYWORDS_REORDER'));
+  assert.ok(rh.includes('next.length !== cur.length'), 'حراسة عدد العناصر اتشالت');
+  assert.ok(rh.includes('for (const k of byId.values())'), 'كلمة جديدة في الأثناء ممكن تتفقد');
+  assert.ok(!/generateId|makeKeywordId/.test(rh.slice(0, 900)), 'إعادة الترتيب بتولّد IDs من الصفر');
+});
+
+test('v12156: ✋ تأجيل لآخر الجولة — إعادة ترتيب فعلية، ومفيش استبعاد أبدًا', () => {
+  assert.match(panel, /async function deferKeywordToTail\(id\)/, 'دالة التأجيل مش موجودة');
+  assert.match(panel, /list\.push\(moved\);/, 'الكلمة بتتحذف بدل ما تلحق الآخر');
+  const skipAt = panel.indexOf("skip.textContent = '\\u270B'");
+  assert.ok(skipAt > -1, 'زرار ✋ اتشال');
+  const q = read('src/background/core/queue.js');
+  assert.ok(!/\.skip\b/.test(q), 'الفحص بيستبعد كلمات — وعد «مفيش كلمة بتتساب» مكسور');
+});
+
+test('v12156: 🧷 مرساة الكلمة الشغالة — السحب في نص الرن ما يبلطش العدّاد', () => {
+  const q = read('src/background/core/queue.js');
+  assert.match(q, /this\.currentKwId = null; \/\/ 🧷/, 'المِرساة ما بتتبداش');
+  assert.match(q, /if \(kw\) \{ this\.currentKwId = kw\.id; \}/, 'المِرساة ما بتتسجلش');
+  assert.match(q, /keywords\[this\.index\]\.id !== this\.currentKwId/, 'التصحيح الذاتي اتلغى');
+  assert.match(q, /this\.currentKwId = null; \/\/ 🧷 الكلمةخلصت/, 'المِرساة ما بتترخصش بعد كل كلمة (↻ تتلغى)');
+});
+
+test('v12156: نسخ عمود واحد (ترتيب/روابط) — بنفس سياسة «المتفحص بس»', () => {
+  assert.match(panel, /async function copyColumn\(kind\)/, 'دالة النسخ العمودي مش موجودة');
+  assert.match(panel, /\$\('btnCopyPos'\)\.addEventListener\('click', \(\) => copyColumn\('pos'\)\)/, 'زرار الترتيب معزول');
+  assert.match(panel, /\$\('btnCopyUrls'\)\.addEventListener\('click', \(\) => copyColumn\('url'\)\)/, 'زرار الروابط معزول');
+  assert.match(panel, /const text = cells\.join\('\\n'\);/, 'العمود بيتبني بشكل غلط');
+  const html = read('src/sidepanel/side-panel.html');
+  assert.ok(/id="btnCopyPos"/.test(html) && /id="btnCopyUrls"/.test(html), 'الأزرار مش في الـDOM');
+});
+
+test('v12156: شحنة «AI» اتشالت من كل نص باين للمستخدم', () => {
+  const sv = read('src/background/core/solver.js');
+  assert.ok(!sv.includes('🧠 محرك النسخ الصوتي'), 'لين لسه بيقول نموذج');
+  assert.ok(sv.includes('🔊 محرك قراءة الصوت جاهز'), 'اللين الجديد اتفك');
+  assert.ok(!/logger\.[a-z]+\([^)]*نموذج/.test(sv), 'نموذج لسه باين في السجل الحي');
+  assert.ok(!/justification: '[^']*نموذج/.test(sv), 'المبرر قدام كروم لسه بيقول نموذج');
+});
+
+test('v12156: إفلات ملف CSV على صندوق الكلمات = استيراد فوري', () => {
+  assert.match(panel, /kwBox\.addEventListener\('drop'/, 'مستمع الإفلات اتشال');
+  assert.match(panel, /if \(f\) \{ importCsvFile\(f\); \}/, 'الإفلات ما بيستوردش');
+  assert.match(panel, /ev\.preventDefault\(\);\n      kwBox\.classList\.remove\('drop-hot'\)/, 'المتصفح هيفتح الملف على تاب بدل الاستيراد');
+  const css = read('src/sidepanel/side-panel.css');
+  assert.ok(/\.drop-hot/.test(css), 'مفيش أي إيحاش بصري لمكان الإفلات');
 });

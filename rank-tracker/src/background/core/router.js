@@ -27,6 +27,7 @@ export function createRouter(engine) {
       C.MSG.PING, C.MSG.GET_CONFIG, C.MSG.SET_CONFIG, C.MSG.GET_STATE,
       C.MSG.QUEUE_START, C.MSG.QUEUE_PAUSE, C.MSG.QUEUE_RESUME, C.MSG.QUEUE_STOP,
       C.MSG.KEYWORDS_SET, C.MSG.KEYWORDS_ADD, C.MSG.KEYWORDS_REMOVE, C.MSG.KEYWORDS_CLEAR,
+      C.MSG.KEYWORDS_REORDER,
       C.MSG.RESULTS_CLEAR, C.MSG.SHEETS_WRITE_NOW,
       C.MSG.PREFLIGHT, C.MSG.QUEUE_REVIEW, C.MSG.QUEUE_RECHECK, C.MSG.CONFIG_RESET
     ];
@@ -75,6 +76,21 @@ export function createRouter(engine) {
             return { ok: true, added: r.added.length, reset: r.reset };
           }
 
+          case C.MSG.KEYWORDS_REORDER: {
+            // السحب-فلت في جدول الكلمات بيغيّر دور الفحص بس — المتانة: نفس العنصر،
+            // مفيش حذف ولا إعادة توليد IDs، والطابور الشغال ما بيتقطعش.
+            const ids = Array.isArray(message.ids) ? message.ids : [];
+            if (!ids.length) { return { ok: false, reason: 'empty' }; }
+            const cur = await state.getKeywords();
+            const byId = new Map(cur.map((k) => [k.id, k]));
+            const next = [];
+            for (const id of ids) { const k = byId.get(id); if (k) { next.push(k); byId.delete(id); } }
+            for (const k of byId.values()) { next.push(k); } // أي كلمة جديدة وصلت في الأثناء تلحق في الآخر
+            if (next.length !== cur.length) { return { ok: false, reason: 'count-mismatch' }; }
+            await state.setKeywords(next);
+            engine.broadcast();
+            return { ok: true, count: next.length };
+          }
           case C.MSG.KEYWORDS_REMOVE: {
             await state.removeKeyword(message.id);
             engine.broadcast();

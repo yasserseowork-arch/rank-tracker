@@ -22,7 +22,7 @@ async function ensureDoc() {
     await chrome.offscreen.createDocument({
       url: OFFSCREEN_URL,
       reasons: ['USER_MEDIA'],
-      justification: 'تحويل صوت كابتشا جوجل لكلام — نموذج محلي داخل الإضافة'
+      justification: 'تحويل صوت كابتشا جوجل لكلام — تحليل محلي داخل الإضافة'
     });
   } catch (err) {
     const msg = String((err && err.message) || '');
@@ -106,9 +106,9 @@ export function prewarm() {
       } finally {
         await closeDoc();
       }
-      await logger.info('solver', '🧠 محرك النسخ الصوتي جاهز — النموذج محمّل ومكشوّك محليًا');
+      await logger.info('solver', '🔊 محرك قراءة الصوت جاهز — الملف الصوتي بيتحلل محليًا على جهازك');
     } catch (err) {
-      await logger.warn('solver', 'تسخين المحرك Voice فشل هيتحاول مع أول تحدي: ' + (err && err.message));
+      await logger.warn('solver', 'تجهيز محرك الصوت فشل — هيتحايل مع أول تحدي: ' + (err && err.message));
     }
   });
 }

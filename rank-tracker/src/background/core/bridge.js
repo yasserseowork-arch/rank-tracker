@@ -4,7 +4,7 @@
  * لكن الـ Service Worker module لا يحمّلها، لذلك نعيد تصديرها من هنا.
  */
 const fallback = {
-  VERSION: '1.21.55',
+  VERSION: '1.21.56',
   MSG: {
     PING: 'srt/ping',
     GET_CONFIG: 'srt/config/get',
@@ -25,6 +25,7 @@ const fallback = {
     KEYWORDS_ADD: 'srt/keywords/add',
     KEYWORDS_REMOVE: 'srt/keywords/remove',
     KEYWORDS_CLEAR: 'srt/keywords/clear',
+    KEYWORDS_REORDER: 'srt/keywords/reorder',
     RESULTS_CLEAR: 'srt/results/clear',
     SERP_STARTED: 'srt/serp/started',
     SERP_PARSED: 'srt/serp/parsed',

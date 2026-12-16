@@ -27,6 +27,7 @@ export class QueueEngine {
     this.ownedTabs = new Set(); // تبانين فتحتهم الأداة — بنخليها واحدة واحدة بس
     this.pendingRestart = false;
     this.index = 0;
+    this.currentKwId = null; // 🧷 v1.21.56: مِرساة الكلمة الشغالة (السحب-فلت ما يخلّطش العدّاد)
     this.captchaHeat = 0; // 🌡 حرارة الكابتشا (v1.20.0)
     this.abortController = null;
     this.currentTabId = null;
@@ -388,6 +389,16 @@ export class QueueEngine {
         if (run.status !== C.STATUS.RUN.RUNNING) { brokeForPause = true; break; }
         let keywords = await state.getKeywords();
         if (this.index >= keywords.length) { break; }
+        // 🧷 انضافت/اتشالت/اترتمت كلمات في الأثناء؟ نرجع للمرسية نفسها قبل أي مبادلة
+        if (this.currentKwId && keywords[this.index] && keywords[this.index].id !== this.currentKwId) {
+          const anchor = keywords.findIndex((k) => k && k.id === this.currentKwId);
+          if (anchor > -1 && anchor !== this.index) {
+            const arr0 = keywords.slice();
+            const tmp0 = arr0[this.index]; arr0[this.index] = arr0[anchor]; arr0[anchor] = tmp0;
+            await state.setKeywords(arr0);
+            keywords = arr0;
+          }
+        }
         // 🎯 v1.21.30: زرار إعادة الفحص — بنسحب الكلمة المعلّمة لأول الطابور بمبادلة
         // مواقع فعلية (العدادات بتفضل مضبوطة)، والكلمة الشغالة ما بتسرقش أبدًا.
         const prio = keywords.findIndex((k, i) => i >= this.index && k && k.priority);
@@ -398,10 +409,14 @@ export class QueueEngine {
           await logger.info('queue', `🎯 "${arr[this.index].keyword}" — اتسحبت لقدام الطابور: دورها حالًا`);
           keywords = arr;
         }
+        // 🧷 v1.21.56: المستخدم سحب-فلت القائمة في نص الرن؟ العدّاد بيتصحح لوحده
+        // بالكائن نفسه اللي شغال (ID)، مش بمكان تقريبي — مفيش كلمة بتتخطى ولا بتتكرر.
         const kw = keywords[this.index];
+        if (kw) { this.currentKwId = kw.id; }
         await state.setRun({ currentIndex: this.index });
         this.armWatchdog();
         const outcome = await this.runKeyword(kw);
+        this.currentKwId = null; // 🧷 الكلمةخلصت: المرسية بتترخص المبادلات التالية (↻ مثلًا)
         if (outcome === 'paused') { brokeForPause = true; break; }
         this.index += 1;
         const processed = this.index;
